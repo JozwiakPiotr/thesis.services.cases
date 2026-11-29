@@ -46,6 +46,9 @@ sudo firewall-cmd --reload
 
 **oc** 
 
+# OIDC
+- [ ] https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/
+- [ ] https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0
 
 # certy AD CS
 

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: debtorapp
-        image: piotrmaciejjozwiak/debtorapp:0.0.4
+        image: piotrmaciejjozwiak/debtorapp:0.0.5
         envFrom:
           - configMapRef:
               name: debtorapp-config
@@ -34,10 +34,11 @@ data:
   ASPNETCORE_ENVIRONMENT: Development
   ASPNETCORE_URLS: http://+:8080
   ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
-  CasesApi__BaseAddress: http://apiservice.cases.svc.cluster.local:8080
+  CasesApi__BaseAddress: http://apiservice:8080
   Keycloak__Authority: https://keycloak.contoso.lab/realms/cases
-  Keycloak__MetadataAddress: http://keycloak.cases.svc.cluster.local:8080/realms/cases/.well-known/openid-configuration
+  Keycloak__MetadataAddress: http://keycloak:8080/realms/cases/.well-known/openid-configuration
   Keycloak__ClientId: debtorapp
+  Keycloak__BackchannelBaseAddress: http://keycloak:8080
 ---
 
 apiVersion: v1

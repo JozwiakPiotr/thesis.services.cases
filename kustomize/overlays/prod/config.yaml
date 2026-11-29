@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apiservice-config
+  namespace: cases
+data:
+  Keycloak__BackchannelBaseAddress: http://keycloak.prod-cases:8080
+---
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: debtorapp-config
+  namespace: cases
+data:
+  CasesApi__BaseAddress: http://apiservice.prod-cases:8080

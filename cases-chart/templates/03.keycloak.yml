@@ -1,0 +1,216 @@
+apiVersion: v1
+data:
+  admin_password: {{ .Values.keycloak.adminPassword | required "adminPassword missing" | b64enc | quote }}
+  admin_username: {{ .Values.keycloak.adminUsername | required "adminUsername missing" | b64enc | quote }}
+kind: Secret
+metadata:
+  name: keycloak-secrets
+  namespace: {{ .Release.Namespace }}
+---
+
+apiVersion: v1
+data:
+  Contoso-Lab-Root-CA.crt: {{ .Values.keycloak.caCert | required "caCert missing" | b64enc | quote }}
+  keycloak.keytab: {{ .Values.keycloak.keytab | required "keytab missing" | b64enc | quote }}
+kind: Secret
+metadata:
+  name: keycloak-files
+  namespace: {{ .Release.Namespace }}
+---
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-config
+  namespace: {{ .Release.Namespace }}
+data:
+  krb5.conf: |
+    [libdefaults]
+      default_realm = CONTOSO.LAB
+      dns_lookup_realm = false
+      dns_lookup_kdc = false
+      rdns = false
+      default_tgs_enctypes = aes256-cts-hmac-sha1-96 aes128-cts-hmac-sha1-96
+      default_tkt_enctypes = aes256-cts-hmac-sha1-96 aes128-cts-hmac-sha1-96
+      permitted_enctypes = aes256-cts-hmac-sha1-96 aes128-cts-hmac-sha1-96
+
+    [realms]
+        CONTOSO.LAB = {
+            kdc = 192.168.122.137
+            admin_server = 192.168.122.137
+        }
+
+    [domain_realm]
+        .contoso.lab = CONTOSO.LAB
+        contoso.lab = CONTOSO.LAB
+---
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm
+  namespace: {{ .Release.Namespace }}
+data:
+  cases.json: |
+    {
+      "realm": "cases",
+      "enabled": true,
+      "clients": [
+        {
+          "clientId": "api",
+          "name": "Cases and payments APIs",
+          "enabled": true,
+          "publicClient": true,
+          "protocol": "openid-connect",
+          "directAccessGrantsEnabled": true,
+          "standardFlowEnabled": false,
+          "protocolMappers": [
+            {
+              "name": "api-audience",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-audience-mapper",
+              "config": {
+                "included.client.audience": "api",
+                "id.token.claim": "false",
+                "access.token.claim": "true"
+              }
+            }
+          ]
+        },
+        {
+          "clientId": "debtorapp",
+          "name": "Debtor web application",
+          "enabled": true,
+          "publicClient": true,
+          "protocol": "openid-connect",
+          "directAccessGrantsEnabled": false,
+          "standardFlowEnabled": true,
+          "redirectUris": [
+            "https://{{ .Values.urls.debtorapp | required "debtorapp url missing" }}/signin-oidc"
+          ],
+          "webOrigins": [
+            "https://{{ .Values.urls.debtorapp | required "debtorapp url missing" }}"
+          ],
+          "protocolMappers": [
+            {
+              "name": "api-audience",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-audience-mapper",
+              "config": {
+                "included.client.audience": "api",
+                "id.token.claim": "false",
+                "access.token.claim": "true"
+              }
+            }
+          ],
+          "attributes": {
+            "post.logout.redirect.uris": "https://{{ .Values.urls.debtorapp | required "debtorapp url missing" }}/*"
+          }
+        }
+      ]
+    }
+---
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceName: keycloak
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.6
+          args: ["start-dev", "--import-realm"]
+          env:
+            - name: KRB5_CONFIG
+              value: "/etc/krb5.conf"
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secrets
+                  key: admin_username
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secrets
+                  key: admin_password
+            - name: KC_TRUSTSTORE_PATHS
+              value: "/opt/keycloak/conf/truststore"
+            - name: KC_PROXY_HEADERS
+              value: "xforwarded"
+            - name: KC_HOSTNAME
+              value: https://{{ .Values.urls.keycloak | required "keycloak url missing" }}
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: keycloak-data
+              mountPath: /opt/keycloak/data
+            - name: krb5-conf
+              mountPath: /etc/krb5.conf
+              subPath: krb5.conf
+              readOnly: true
+            - name: keytab
+              mountPath: /etc/security/keytabs/keycloak.keytab
+              subPath: keycloak.keytab
+              readOnly: true
+            - name: truststore
+              mountPath: /opt/keycloak/conf/truststore/Contoso-Lab-Root-CA.crt
+              subPath: Contoso-Lab-Root-CA.crt
+              readOnly: true
+            - name: realm-import
+              mountPath: /opt/keycloak/data/import/cases.json
+              subPath: cases.json
+              readOnly: true
+      volumes:
+        - name: realm-import
+          configMap:
+            name: keycloak-realm
+        - name: truststore
+          secret:
+            secretName: keycloak-files
+            items:
+              - key: Contoso-Lab-Root-CA.crt
+                path: Contoso-Lab-Root-CA.crt
+            defaultMode: 0444
+        - name: krb5-conf
+          configMap:
+            name: keycloak-config
+        - name: keytab
+          secret:
+            secretName: keycloak-files
+            items:
+              - key: keycloak.keytab
+                path: keycloak.keytab
+            defaultMode: 0400
+  volumeClaimTemplates:
+    - metadata:
+        name: keycloak-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: apiservice
-        image: piotrmaciejjozwiak/apiservice:0.0.1
+        image: piotrmaciejjozwiak/apiservice:0.0.2
         envFrom:
           - configMapRef:
               name: apiservice-config
@@ -35,8 +35,9 @@ data:
   ASPNETCORE_URLS: http://+:8080
   ConnectionStrings__cases: Host=postgres;Port=5432;Database=cases;Username=postgres;Password=postgres
   Keycloak__Authority: https://keycloak.contoso.lab/realms/cases
-  Keycloak__MetadataAddress: http://keycloak.cases.svc.cluster.local:8080/realms/cases/.well-known/openid-configuration
+  Keycloak__MetadataAddress: http://keycloak:8080/realms/cases/.well-known/openid-configuration
   Keycloak__Audience: api
+  Keycloak__BackchannelBaseAddress: http://keycloak:8080
 ---
 
 apiVersion: v1

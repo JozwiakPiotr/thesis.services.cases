@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: apiservice
+  namespace: cases
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: apiservice
+  template:
+    metadata:
+      labels:
+        app: apiservice
+    spec:
+      containers:
+      - name: apiservice
+        image: piotrmaciejjozwiak/apiservice:0.0.2
+        envFrom:
+          - configMapRef:
+              name: apiservice-config
+        env:
+          - name: ConnectionStrings__cases
+            valueFrom:
+              secretKeyRef:
+                name: apiservice-secrets
+                key: CASES_CONNECTION_STRING
+        ports:
+          - name: http
+            containerPort: 8080
+        imagePullPolicy: IfNotPresent
+---
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apiservice-config
+  namespace: cases
+data:
+  Keycloak__Authority: https://keycloak.contoso.lab/realms/cases
+  Keycloak__MetadataAddress: http://keycloak/realms/cases/.well-known/openid-configuration
+  Keycloak__Audience: api
+  Keycloak__BackchannelBaseAddress: http://keycloak
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: apiservice
+  namespace: cases
+spec:
+  selector:
+    app: apiservice
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

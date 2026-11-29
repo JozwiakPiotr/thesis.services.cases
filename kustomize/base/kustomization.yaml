@@ -1,0 +1,6 @@
+resources:
+- 01.namespace.yml
+- 02.postgres.yml
+- 03.keycloak.yml
+- apiservice.yml
+- frontend.yml

@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: debtorapp
+  namespace: cases
+spec:
+  template:
+    spec:
+      containers:
+      - name: debtorapp
+        resources:
+          requests:
+            cpu: 25m
+            memory: 128Mi
+          limits:
+            cpu: 50m
+            memory: 256Mi

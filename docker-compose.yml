@@ -31,7 +31,7 @@ services:
       - "8080:8080"
 
   apiservice:
-    image: piotrmaciejjozwiak/apiservice:0.0.1
+    image: piotrmaciejjozwiak/apiservice:0.0.2
     build:
       context: ./src
       dockerfile: CasesApp.ApiService/Dockerfile
@@ -52,7 +52,7 @@ services:
       - "8081:8080"
 
   debtorapp:
-    image: piotrmaciejjozwiak/debtorapp:0.0.4
+    image: piotrmaciejjozwiak/debtorapp:0.0.5
     build:
       context: ./src
       dockerfile: DebtorApp/Dockerfile

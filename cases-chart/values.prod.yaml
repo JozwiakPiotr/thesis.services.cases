@@ -1,0 +1,3 @@
+urls:
+  keycloak: "keycloak.contoso.lab"
+  debtorapp: "debtorapp.contoso.lab"
