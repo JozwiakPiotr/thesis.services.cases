@@ -1,46 +1,30 @@
+# TODO
+- [ ] cert-manager
+  - [ ] utwórzyć Root CA
+  - [ ] utwórzyć wildcard TLS dla keycloak
+- [ ] przeczytać dokumentacje keycloak, operator i keytab (kerberos)
+  - [ ] utworzyć realm
+- [ ] LDAP openshift
+  - [ ] dodać użytkowników deweloper, admin, pracownik
+- [ ] zintegrować keycloak 
+  - [ ] keycloak musi zaufać certowi od DC
+  - [ ] GPO rozsyłanie certa KC
+  - [ ] skonfigurowanie DNS
+  - [ ] dodanie GPO SPNEGO 
+- [ ] wdrożenie aplikacji
+  - [ ] konfiguracja secretów connection string do bazy
+  - [ ] utworzenie bazy danych i użytkowników
+  - [ ] dodanie route/ingress
+- [ ] dodanie CI/CD
+  - [ ] testy, wypychanie obrazu
+  - [ ] kiedy argo robi sync, tagi itp
+
+# NICE TO HAVE
+- adcs-issuer
+  - offline Root CA
+  - AD CS
+
 # Openshift
-tuenlowanie
-```bash
-sudo ssh -N \
--L 6443:192.168.122.123:6443 \
--L 443:192.168.122.123:443 \
--L 53:192.168.122.123:53 \
-piotr@hpz840
-```
-
-```bash
-sudo mkdir -p /etc/systemd/resolved.conf.d 
-sudo tee /etc/systemd/resolved.conf.d/contoso.conf > /dev/null << 'EOF'
-[Resolve]
-DNS=192.168.122.123
-Domains=~contoso.lab
-EOF
-sudo systemctl restart systemd-resolved
-```
- 
-routing do `192.168.122.0/24`
-
-laptop
-```bash
-sudo ip route add 192.168.122.0/24 via 192.168.0.141
-```
-https://docs.redhat.com/en/documentation/openshift_container_platform/5.0/html/registry/setting-up-and-configuring-the-registry#configuring-registry-storage-baremetal
-serwer
-```bash
-sudo sysctl -w net.ipv4.ip_forward=1
-
-# Włącz maskaradę w strefie public
-sudo firewall-cmd --zone=public --add-masquerade
-
-# Utwórz politykę ruchu między public a libvirt
-sudo firewall-cmd --new-policy=public-to-libvirt --permanent
-sudo firewall-cmd --policy=public-to-libvirt --add-ingress-zone=public --permanent
-sudo firewall-cmd --policy=public-to-libvirt --add-egress-zone=libvirt --permanent
-sudo firewall-cmd --policy=public-to-libvirt --set-target=ACCEPT --permanent
-
-# Przeładuj zaporę, aby zastosować zmiany
-sudo firewall-cmd --reload
-```
 
 **dashboard** `https://console-openshift-console.apps.sno.ocp.contoso.lab`
 

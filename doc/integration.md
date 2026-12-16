@@ -23,11 +23,10 @@ setspn -l svc-keycloak
 
 tworzymy plik keytab i przekazujemy do hosta z keycloak
 ```bash
-ktpass /princ HTTP/keycloak.contoso.lab@CONTOSO.LAB /mapuser svc-keycloak@CONTOSO.LAB /pass "<hasło konta svc-keycloak>" /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL /out keycloak.keytab /mapop set
+ktpass /princ HTTP/keycloak.contoso.lab@CONTOSO.LAB /mapuser svc-keycloak@CONTOSO.LAB /pass "Qwer!234" /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL /out keycloak.keytab /mapop set
 ```
 
-Po wygenerowaniu keytabu nie wolno commitować go do repozytorium. Na hoście
-Keycloak plik powinien mieć uprawnienia `600` i być czytelny dla użytkownika
+Na hoście Keycloak plik powinien mieć uprawnienia `600` i być czytelny dla użytkownika
 kontenera. Po zmianie hasła konta serwisowego trzeba wygenerować keytab
 ponownie.
 
