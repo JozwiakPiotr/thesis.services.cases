@@ -1,0 +1,3 @@
+CN=helpdesk,OU=Groups,DC=contoso,DC=lab
+CN=devops,OU=Groups,DC=contoso,DC=lab
+CN=developers,OU=Groups,DC=contoso,DC=lab

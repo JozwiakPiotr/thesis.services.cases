@@ -24,3 +24,10 @@ openssl genrsa -out wildcard.key 2048
 openssl req -new -key wildcard.key -out wildcard.csr -config san.cnf
 openssl x509 -req -in wildcard.csr -CA rootCA.crt -CAkey rootCA.key -CAcreateserial -out wildcard.crt -days 825 -sha256 -extfile san.cnf -extensions req_ext
 ```
+
+# Formaty
+## PEM
+W base64 posiada strukturę ASN.1 zakodowana DER (Distinguished Encoding Rules)
+- RFC 7468 (Textual Encodings of PKIX, PKCS, and CMS Structures)
+- RFC 5280 (Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile)
+`openssl x509 -in plik.pem -noout -text`

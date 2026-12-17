@@ -1,11 +1,13 @@
 # TODO
-- [ ] cert-manager
-  - [ ] utwórzyć Root CA
-  - [ ] utwórzyć wildcard TLS dla keycloak
+- [x] cert-manager
+  - [x] utwórzyć Root CA
+  - [x] utwórzyć wildcard TLS dla keycloak
+- [x] LDAP openshift
+  - [ ] dodać użytkowników deweloper, admin, helpdesk, pracownik
+  - [ ] synchronizacja
+  - [ ] sprawdzić czy pracownik poza IT nie może się zalogować
 - [ ] przeczytać dokumentacje keycloak, operator i keytab (kerberos)
   - [ ] utworzyć realm
-- [ ] LDAP openshift
-  - [ ] dodać użytkowników deweloper, admin, pracownik
 - [ ] zintegrować keycloak 
   - [ ] keycloak musi zaufać certowi od DC
   - [ ] GPO rozsyłanie certa KC
