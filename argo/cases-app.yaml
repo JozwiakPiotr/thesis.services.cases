@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cases-app
+  namespace: openshift-gitops # lub argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JozwiakPiotr/thesis.services.cases.git
+    targetRevision: master # zgodne z Twoim bieżącym branchem
+    path: app
+    helm:
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cases
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

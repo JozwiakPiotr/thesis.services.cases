@@ -3,11 +3,10 @@
   - [x] utwórzyć Root CA
   - [x] utwórzyć wildcard TLS dla keycloak
 - [x] LDAP openshift
-  - [ ] dodać użytkowników deweloper, admin, helpdesk, pracownik
-  - [ ] synchronizacja
-  - [ ] sprawdzić czy pracownik poza IT nie może się zalogować
-- [ ] przeczytać dokumentacje keycloak, operator i keytab (kerberos)
-  - [ ] utworzyć realm
+  - [x] dodać użytkowników deweloper, admin, helpdesk, negocjator, manadżer
+  - [x] synchronizacja
+  - [x] sprawdzić czy pracownik poza IT nie może się zalogować
+- [ ] utworzyć realm
 - [ ] zintegrować keycloak 
   - [ ] keycloak musi zaufać certowi od DC
   - [ ] GPO rozsyłanie certa KC
@@ -20,6 +19,7 @@
 - [ ] dodanie CI/CD
   - [ ] testy, wypychanie obrazu
   - [ ] kiedy argo robi sync, tagi itp
+- [ ] przeczytać dokumentacje keycloak, operator i keytab (kerberos)
 
 # NICE TO HAVE
 - adcs-issuer

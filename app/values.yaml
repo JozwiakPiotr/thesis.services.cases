@@ -1,0 +1,9 @@
+urls:
+  keycloak: "keycloak.contoso.lab"
+  debtorapp: "debtorapp.contoso.lab"
+POSTGRES_PASSWORD:
+ConnectionStrings:
+  casesdb:
+tls:
+  crt:
+  key:

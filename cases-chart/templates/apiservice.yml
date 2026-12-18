@@ -48,9 +48,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
 data:
   Keycloak__Authority: https://{{ .Values.urls.keycloak }}/realms/cases
-  Keycloak__MetadataAddress: http://keycloak/realms/cases/.well-known/openid-configuration
+  Keycloak__MetadataAddress: http://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
   Keycloak__Audience: api
-  Keycloak__BackchannelBaseAddress: http://keycloak
+  Keycloak__BackchannelBaseAddress: https://{{ .Values.urls.keycloak }}
 ---
 
 apiVersion: v1

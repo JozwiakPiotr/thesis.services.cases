@@ -179,6 +179,21 @@ Add-DnsServerResourceRecordA -ZoneName "contoso.lab" -Name "api-int.sno.ocp" -IP
 Add-DnsServerResourceRecordA -ZoneName "contoso.lab" -Name "*.apps.sno.ocp" -IPv4Address "192.168.122.123"
 ```
 
+dodajemy cert DC
+```bash
+oc patch keycloak keycloak -n platform-auth --type=merge -p '{
+  "spec": {
+    "truststores": {
+      "contoso-dc": {
+        "configMap": {
+          "name": "contoso-dc-ca"
+        }
+      }
+    }
+  }
+}'
+```
+
 ### DNS
 **linux** **systemd-resolved**
 pliki konfiguracyjne `/etc/systemd/resolved.conf.d`
@@ -404,4 +419,17 @@ spec:
 ```bash
 oc adm policy add-cluster-role-to-group cluster-admin devops
 oc adm policy remove-cluster-role-from-group self-provisioner system:authenticated system:authenticated:oauth
+cat <<'EOF' | oc apply -f -
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: self-provisioners
+  annotations:
+    rbac.authorization.kubernetes.io/autoupdate: "false"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: self-provisioner
+subjects: []
+EOF 
 ```
