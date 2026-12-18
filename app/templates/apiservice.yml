@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: apiservice
-        image: piotrmaciejjozwiak/apiservice:0.0.3
+        image: piotrmaciejjozwiak/apiservice:0.0.4
         envFrom:
           - configMapRef:
               name: apiservice-config

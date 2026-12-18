@@ -3,6 +3,6 @@ name: cases
 description: A Helm chart for cases
 type: application
 
-version: 0.0.8
+version: 0.0.9
 
-appVersion: "0.0.2"
+appVersion: "0.0.3"
