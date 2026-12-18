@@ -47,6 +47,11 @@ spec:
           sizePercent: 90
 ```
 
+ustaw storage class jako domyślny
+```bash
+oc annotate storageclass lvms-vg1 storageclass.kubernetes.io/is-default-class="true" --overwrite
+```
+
 ```yml
 kind: Cluster
 apiVersion: postgresql.cnpg.io/v1

@@ -1,5 +1,6 @@
 using CasesApp.ApiService.Features.DebtCases;
 using CasesApp.ApiService.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Protocols;
@@ -62,7 +63,8 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<DebtCaseDbContext>();
-    await dbContext.Database.EnsureCreatedAsync();
+    await dbContext.Database.OpenConnectionAsync();
+    await dbContext.Database.MigrateAsync();
 }
 
 // Configure the HTTP request pipeline.
