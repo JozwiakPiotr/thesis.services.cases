@@ -1,6 +1,0 @@
-resources:
-- 02.postgres.yml
-- 03.keycloak.yml
-- apiservice.yml
-- frontend.yml
-- ingress.yml

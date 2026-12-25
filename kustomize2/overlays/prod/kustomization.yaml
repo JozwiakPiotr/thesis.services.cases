@@ -1,9 +1,0 @@
-namespace: prod-cases
-labels:
-  - pairs:
-      env: prod
-resources:
-- ../../base
-
-patches:
-  - path: resources.yaml

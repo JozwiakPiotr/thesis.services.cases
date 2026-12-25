@@ -6,16 +6,18 @@
   - [x] dodać użytkowników deweloper, admin, helpdesk, negocjator, manadżer
   - [x] synchronizacja
   - [x] sprawdzić czy pracownik poza IT nie może się zalogować
-- [ ] utworzyć realm
-- [ ] zintegrować keycloak 
-  - [ ] keycloak musi zaufać certowi od DC
-  - [ ] GPO rozsyłanie certa KC
-  - [ ] skonfigurowanie DNS
-  - [ ] dodanie GPO SPNEGO 
-- [ ] wdrożenie aplikacji
-  - [ ] konfiguracja secretów connection string do bazy
-  - [ ] utworzenie bazy danych i użytkowników
-  - [ ] dodanie route/ingress
+- [x] utworzyć realm
+- [x] zintegrować keycloak 
+  - [x] analiza błędu jwt (naprawiło się samo?)
+  - [x] dodać keytab
+  - [x] keycloak musi zaufać certowi od DC
+  - [x] GPO rozsyłanie certa KC
+  - [x] skoigurowanie DNS
+  - [x] dodanie GPO SPNEGO 
+- [x] wdrożenie aplikacji
+  - [x] konfiguracja secretów connection string do bazy
+  - [x] utworzenie bazy danych i użytkowników
+  - [x] dodanie route/ingress
 - [ ] dodanie CI/CD
   - [ ] testy, wypychanie obrazu
   - [ ] kiedy argo robi sync, tagi itp
