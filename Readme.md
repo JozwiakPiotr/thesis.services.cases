@@ -52,6 +52,12 @@ Przed uruchomieniem workflow skonfiguruj:
 
 Workflow buduje obrazy `CasesApp.ApiService` i `DebtorApp`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
 
+## Bezpieczeństwo kontenerów
+
+Obrazy API i DebtorApp uruchamiają proces jako nie-root (`USER $APP_UID`). Deploymenty w Helmie dodatkowo wymagają niezerowego UID, wyłączają eskalację uprawnień, usuwają wszystkie capabilities i używają profilu seccomp `RuntimeDefault`. Nie ustawiają UID na sztywno, dzięki czemu OpenShift może przydzielić UID z zakresu projektu.
+
+Wdrożenie zakłada użycie standardowego SCC `restricted`/`restricted-v2` w namespace. Nie należy przyznawać aplikacjom SCC `anyuid`. Po wdrożeniu można sprawdzić efektywnego użytkownika procesu poleceniem `oc exec deploy/apiservice -- id` oraz `oc exec deploy/debtorapp -- id`; UID nie powinien wynosić `0`.
+
 ## Monitoring
 
 Na klastrze OpenShift włączono User Workload Monitoring przez `cluster-monitoring-config` (`enableUserWorkload: true`). API udostępnia metryki OpenTelemetry/Prometheus pod `/metrics`; endpoint jest dostępny przez wewnętrzny Service, bez publicznego Route. Chart Helm tworzy `ServiceMonitor`, który odpytuje API co 30 sekund.

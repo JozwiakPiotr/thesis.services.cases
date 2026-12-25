@@ -13,8 +13,17 @@ spec:
       labels:
         app: apiservice
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: apiservice
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         image: "{{ .Values.images.apiservice.repository }}:{{ .Values.images.apiservice.tag }}"
         envFrom:
           - configMapRef:

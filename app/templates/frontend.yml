@@ -13,8 +13,17 @@ spec:
       labels:
         app: debtorapp
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: debtorapp
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         image: "{{ .Values.images.debtorapp.repository }}:{{ .Values.images.debtorapp.tag }}"
         envFrom:
           - configMapRef:
