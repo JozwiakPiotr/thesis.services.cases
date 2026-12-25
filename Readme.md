@@ -52,6 +52,12 @@ Przed uruchomieniem workflow skonfiguruj:
 
 Workflow buduje obrazy `CasesApp.ApiService` i `DebtorApp`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
 
+## Bezpieczeństwo kontenerów
+
+Obrazy API i DebtorApp uruchamiają proces jako nie-root (`USER $APP_UID`). Deploymenty w Helmie dodatkowo wymagają niezerowego UID, wyłączają eskalację uprawnień, usuwają wszystkie capabilities i używają profilu seccomp `RuntimeDefault`. Nie ustawiają UID na sztywno, dzięki czemu OpenShift może przydzielić UID z zakresu projektu.
+
+Wdrożenie zakłada użycie standardowego SCC `restricted`/`restricted-v2` w namespace. Nie należy przyznawać aplikacjom SCC `anyuid`. Po wdrożeniu można sprawdzić efektywnego użytkownika procesu poleceniem `oc exec deploy/apiservice -- id` oraz `oc exec deploy/debtorapp -- id`; UID nie powinien wynosić `0`.
+
 # OIDC
 - [ ] https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/
 - [ ] https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0
