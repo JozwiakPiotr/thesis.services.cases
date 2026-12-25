@@ -55,3 +55,20 @@ spec:
     - name: http
       port: 80
       targetPort: 8080
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: apiservice
+  namespace: {{ .Release.Namespace }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      app: apiservice
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

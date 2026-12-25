@@ -52,6 +52,19 @@ Przed uruchomieniem workflow skonfiguruj:
 
 Workflow buduje obrazy `CasesApp.ApiService` i `DebtorApp`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
 
+## Monitoring
+
+Na klastrze OpenShift włączono User Workload Monitoring przez `cluster-monitoring-config` (`enableUserWorkload: true`). API udostępnia metryki OpenTelemetry/Prometheus pod `/metrics`; endpoint jest dostępny przez wewnętrzny Service, bez publicznego Route. Chart Helm tworzy `ServiceMonitor`, który odpytuje API co 30 sekund.
+
+Po wdrożeniu nowego obrazu API i synchronizacji chartu przez Argo CD sprawdź:
+
+```bash
+oc get pods -n openshift-user-workload-monitoring
+oc get servicemonitor apiservice -n cases
+```
+
+W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace="cases",service="apiservice"}` — wartość `1` oznacza, że Prometheus zbiera metryki API.
+
 # OIDC
 - [ ] https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/
 - [ ] https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0
