@@ -1,0 +1,159 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "app/**"
+      - "docker-compose.yml"
+      - ".github/workflows/cicd.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "docker-compose.yml"
+      - ".github/workflows/cicd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run tests
+        run: dotnet test src/CasesApp.slnx --configuration Release
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.2.2
+
+      - name: Validate Helm chart
+        run: |
+          helm lint app
+          helm template cases app --namespace cases
+
+      - name: Build application images
+        if: github.event_name == 'pull_request'
+        run: docker compose build apiservice debtorapp
+
+  publish:
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.2.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Set image names and tags
+        id: images
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          repository="ghcr.io/$(printf '%s' "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          tag="sha-${GITHUB_SHA}"
+          apiservice_image="${repository}-apiservice"
+          debtorapp_image="${repository}-debtorapp"
+
+          echo "apiservice_name=${apiservice_image}" >> "$GITHUB_OUTPUT"
+          echo "apiservice_tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "debtorapp_name=${debtorapp_image}" >> "$GITHUB_OUTPUT"
+          echo "debtorapp_tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "APISERVICE_IMAGE=${apiservice_image}:${tag}" >> "$GITHUB_ENV"
+          echo "DEBTORAPP_IMAGE=${debtorapp_image}:${tag}" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push application images
+        run: docker compose build --push apiservice debtorapp
+
+      - name: Update chart image values
+        env:
+          APISERVICE_IMAGE_NAME: ${{ steps.images.outputs.apiservice_name }}
+          APISERVICE_IMAGE_TAG: ${{ steps.images.outputs.apiservice_tag }}
+          DEBTORAPP_IMAGE_NAME: ${{ steps.images.outputs.debtorapp_name }}
+          DEBTORAPP_IMAGE_TAG: ${{ steps.images.outputs.debtorapp_tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          values_path = Path("app/values.yaml")
+          values = values_path.read_text()
+
+          images = {
+              "apiservice": (
+                  os.environ["APISERVICE_IMAGE_NAME"],
+                  os.environ["APISERVICE_IMAGE_TAG"],
+              ),
+              "debtorapp": (
+                  os.environ["DEBTORAPP_IMAGE_NAME"],
+                  os.environ["DEBTORAPP_IMAGE_TAG"],
+              ),
+          }
+
+          for name, (repository, tag) in images.items():
+              image_block = re.compile(
+                  rf"(?m)^  {name}:\n    repository: .*\n    tag: .*$"
+              )
+              values, replacements = image_block.subn(
+                  f'  {name}:\n    repository: {repository}\n    tag: "{tag}"',
+                  values,
+              )
+              if replacements != 1:
+                  raise SystemExit(f"Expected exactly one {name} image block in app/values.yaml")
+
+          values_path.write_text(values)
+          PY
+
+      - name: Validate updated chart
+        run: |
+          helm lint app
+          helm template cases app --namespace cases
+
+      - name: Open deployment pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.CI_PR_TOKEN }}
+          base: master
+          branch: automation/update-app-images
+          delete-branch: true
+          add-paths: app/values.yaml
+          commit-message: "chore(deploy): update application images"
+          title: "chore(deploy): update application images"
+          body: |
+            Updates the API and DebtorApp images to the versions built from `${{ github.sha }}`.
+
+            Merge this PR to let Argo CD synchronize the chart.

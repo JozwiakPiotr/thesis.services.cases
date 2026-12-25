@@ -19,8 +19,9 @@
   - [x] utworzenie bazy danych i użytkowników
   - [x] dodanie route/ingress
 - [ ] dodanie CI/CD
-  - [ ] testy, wypychanie obrazu
-  - [ ] kiedy argo robi sync, tagi itp
+  - [x] workflow GitHub Actions: testy, walidacja chartu, build i publikacja obu obrazów do GHCR
+  - [x] jeden PR aktualizujący tagi `apiservice` i `debtorapp`
+  - [ ] konfiguracja sekretu, ochrony `master` i dostępu klastra do obrazu
 - [ ] przeczytać dokumentacje keycloak, operator i keytab (kerberos)
 
 # NICE TO HAVE
@@ -33,6 +34,23 @@
 **dashboard** `https://console-openshift-console.apps.sno.ocp.contoso.lab`
 
 **oc** 
+
+## CI/CD
+
+Workflow znajduje się w `.github/workflows/cicd.yml`. Pull request do `master` uruchamia testy .NET, walidację chartu Helm i kontrolny build obu obrazów. Po scaleniu zmian w `src/` workflow publikuje oba obrazy przez `docker compose build --push`, tagując je SHA commita, a następnie otwiera jeden PR aktualizujący oba tagi w `app/values.yaml`. Obrazy mają osobne repozytoria GHCR, ale tagi są aktualizowane razem. Po scaleniu PR-a Argo CD synchronizuje chart z gałęzi `master`. Ponieważ oba tagi wskazują SHA commita, oba Deploymenty mogą zostać zrestartowane po każdym takim wdrożeniu, nawet jeśli zawartość jednego obrazu się nie zmieniła. Pipeline nie łączy się bezpośrednio z klastrem.
+
+Po skonfigurowaniu sekretu uruchom ręcznie workflow przez `workflow_dispatch` na `master`, aby opublikować pierwsze wersje obu obrazów. Później oba obrazy są publikowane po zmianach w kodzie lub konfiguracji budowania.
+
+Budowanie i publikowanie korzysta z definicji `apiservice` i `debtorapp` w `docker-compose.yml`. Workflow wskazuje te usługi jawnie, więc nie publikuje obrazów zależności `postgres` i `keycloak` ani opcjonalnego `paymentsapi`.
+
+Przed uruchomieniem workflow skonfiguruj:
+
+1. Sekret repozytorium `CI_PR_TOKEN` jako fine-grained Personal Access Token ograniczony do tego repozytorium, z uprawnieniami `Contents: Read and write` oraz `Pull requests: Read and write`. Jest używany do utworzenia PR-u, którego zdarzenie uruchomi walidację chartu.
+2. Reguły ochrony `master`: wymagaj PR-u i pozytywnego checka `validate`; zabroń bezpośredniego pushowania.
+3. W Argo CD ustaw źródło chartu na ścieżkę `app` i gałąź `master`, z automatycznym sync.
+4. Ustaw oba pakiety GHCR (`apiservice` i `debtorapp`) jako publiczne, aby OpenShift mógł pobierać obrazy bez poświadczeń. Jeśli mają pozostać prywatne, skonfiguruj w namespace `imagePullSecret`.
+
+Workflow buduje obrazy `CasesApp.ApiService` i `DebtorApp`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
 
 # OIDC
 - [ ] https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/
