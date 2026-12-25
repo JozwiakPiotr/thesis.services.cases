@@ -1,3 +1,11 @@
+images:
+  apiservice:
+    repository: piotrmaciejjozwiak/apiservice
+    tag: "0.0.4"
+  debtorapp:
+    repository: piotrmaciejjozwiak/debtorapp
+    tag: "0.0.5"
+
 urls:
   keycloak: "keycloak.contoso.lab"
   debtorapp: "debtorapp.contoso.lab"

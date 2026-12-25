@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: debtorapp
-        image: piotrmaciejjozwiak/debtorapp:0.0.5
+        image: "{{ .Values.images.debtorapp.repository }}:{{ .Values.images.debtorapp.tag }}"
         envFrom:
           - configMapRef:
               name: debtorapp-config

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: apiservice
-        image: piotrmaciejjozwiak/apiservice:0.0.4
+        image: "{{ .Values.images.apiservice.repository }}:{{ .Values.images.apiservice.tag }}"
         envFrom:
           - configMapRef:
               name: apiservice-config
