@@ -63,6 +63,8 @@ spec:
   config:
     auth:
       disable_login_form: "false"
+    plugins:
+      preinstall: prometheus@13.2.3,loki@13.2.2,tempo@13.2.4
     security:
       admin_user: admin
   deployment:
@@ -107,6 +109,9 @@ spec:
       httpHeaderName1: Authorization
       tlsAuthWithCACert: true
       timeInterval: 30s
+    secureJsonData:
+      httpHeaderValue1: "${token}"
+      tlsCACert: "${service-ca.crt}"
   valuesFrom:
     - targetPath: secureJsonData.httpHeaderValue1
       valueFrom:
@@ -137,6 +142,9 @@ spec:
     jsonData:
       httpHeaderName1: Authorization
       tlsAuthWithCACert: true
+    secureJsonData:
+      httpHeaderValue1: "${token}"
+      tlsCACert: "${service-ca.crt}"
   valuesFrom:
     - targetPath: secureJsonData.httpHeaderValue1
       valueFrom:
@@ -167,6 +175,9 @@ spec:
     jsonData:
       httpHeaderName1: Authorization
       tlsAuthWithCACert: true
+    secureJsonData:
+      httpHeaderValue1: "${token}"
+      tlsCACert: "${service-ca.crt}"
   valuesFrom:
     - targetPath: secureJsonData.httpHeaderValue1
       valueFrom:

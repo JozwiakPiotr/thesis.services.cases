@@ -64,6 +64,9 @@ Roll out the `app/` chart to enable OTLP tracing in the API and frontend.
 Grafana has Prometheus, Tempo, and Loki datasources. Get the Grafana and
 Jaeger routes with:
 
+Grafana pins the Prometheus, Loki, and Tempo plugins to the versions bundled
+with its image; do not use unpinned versions on the read-only OpenShift image.
+
 ```bash
 oc get route cases-observability-route tempo-cases-traces-jaegerui -n observability
 ```
