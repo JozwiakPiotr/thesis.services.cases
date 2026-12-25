@@ -32,8 +32,10 @@ public class WebTests
         var httpClient = app.CreateHttpClient("apiservice", "http");
         await app.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
         var response = await httpClient.GetAsync("/", cancellationToken);
+        var metricsResponse = await httpClient.GetAsync("/metrics", cancellationToken);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(metricsResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 }

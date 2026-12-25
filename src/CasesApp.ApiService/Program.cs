@@ -5,11 +5,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add service defaults & Aspire client integrations.
 builder.AddServiceDefaults();
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics.AddPrometheusExporter());
 builder.AddNpgsqlDbContext<DebtCaseDbContext>("cases");
 
 // Add services to the container.
@@ -81,6 +84,7 @@ app.MapGet("/", () => "Cases API is running.");
 app.MapDebtCaseEndpoints();
 
 app.MapDefaultEndpoints();
+app.MapPrometheusScrapingEndpoint().AllowAnonymous();
 
 app.Run();
 
