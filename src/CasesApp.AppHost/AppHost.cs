@@ -11,7 +11,7 @@ var apiService = builder.AddProject<Projects.CasesApp_ApiService>("apiservice")
     .WithEnvironment("Keycloak__BackchannelBaseAddress", "http://keycloak.cases.svc.cluster.local:8080")
     .WaitFor(casesDatabase)
     .WithExternalHttpEndpoints()
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 builder.AddProject<Projects.DebtorApp>("debtorapp")
     .WithReference(apiService)
@@ -22,7 +22,7 @@ builder.AddProject<Projects.DebtorApp>("debtorapp")
     .WithEndpoint("https", endpoint => endpoint.Port = 7338)
     .WithEndpoint("http", endpoint => endpoint.Port = 5590)
     .WaitFor(apiService)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 builder.AddProject<Projects.PaymentsApp_ApiService>("paymentsapi")
     .WithReference(paymentsDatabase)
@@ -31,6 +31,6 @@ builder.AddProject<Projects.PaymentsApp_ApiService>("paymentsapi")
     .WithEnvironment("Keycloak__BackchannelBaseAddress", "http://keycloak.cases.svc.cluster.local:8080")
     .WaitFor(paymentsDatabase)
     .WithExternalHttpEndpoints()
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 builder.Build().Run();
