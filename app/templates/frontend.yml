@@ -45,6 +45,11 @@ data:
   Keycloak__MetadataAddress: https://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
   Keycloak__ClientId: debtorapp
   Keycloak__BackchannelBaseAddress: https://{{ .Values.urls.keycloak }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector-collector.observability.svc.cluster.local:4317
+  OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  OTEL_SERVICE_NAME: cases-frontend
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
 ---
 apiVersion: v1
 kind: Service
