@@ -1,10 +1,10 @@
 images:
   apiservice:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-apiservice
-    tag: "sha-b930cf7637c912c344cf9bd47616651ce11ca841"
+    tag: "sha-b41648e7da9ddb7a72803d0cae50a92051f9290f"
   debtorapp:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-debtorapp
-    tag: "sha-b930cf7637c912c344cf9bd47616651ce11ca841"
+    tag: "sha-b41648e7da9ddb7a72803d0cae50a92051f9290f"
 
 urls:
   keycloak: "keycloak.contoso.lab"
