@@ -1,0 +1,19 @@
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: {{ .Values.keycloak.adminClientId }}
+  namespace: {{ .Values.keycloak.namespace }}
+spec:
+  keycloakCRName: {{ .Values.keycloak.operatorResourceName }}
+  realm: {{ .Values.keycloak.realm }}
+  client:
+    enabled: true
+    name: "Cases API user synchronization"
+    loginFlows:
+      - SERVICE_ACCOUNT
+    auth:
+      method: client-secret
+      secretRef:
+        name: {{ .Values.keycloak.adminClientSecretName }}
+        key: {{ .Values.keycloak.adminClientSecretKey }}
+    serviceAccountRoles: {{ .Values.keycloak.adminClientServiceAccountRoles | toJson }}

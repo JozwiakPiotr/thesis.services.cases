@@ -25,6 +25,11 @@ spec:
               secretKeyRef:
                 name: apiservice-secrets
                 key: CASES_CONNECTION_STRING
+          - name: Keycloak__Admin__ClientSecret
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.keycloak.adminClientSecretName | quote }}
+                key: {{ .Values.keycloak.adminClientSecretKey | quote }}
         ports:
           - name: http
             containerPort: 8080
@@ -41,6 +46,12 @@ data:
   Keycloak__MetadataAddress: https://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
   Keycloak__Audience: api
   Keycloak__BackchannelBaseAddress: https://{{ .Values.urls.keycloak }}
+  Keycloak__Admin__SynchronizationEnabled: "true"
+  Keycloak__Admin__BaseAddress: {{ .Values.keycloak.adminApiBaseAddress | required "keycloak admin API base address missing" | quote }}
+  Keycloak__Admin__Realm: {{ .Values.keycloak.realm | quote }}
+  Keycloak__Admin__ClientId: {{ .Values.keycloak.adminClientId | required "Keycloak confidential client ID missing" | quote }}
+  Keycloak__Admin__NegotiatorsGroup: {{ .Values.keycloak.negotiatorsGroup | quote }}
+  Keycloak__Admin__Sync__IntervalMinutes: {{ .Values.keycloak.syncIntervalMinutes | quote }}
 ---
 
 apiVersion: v1

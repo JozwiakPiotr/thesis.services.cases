@@ -9,6 +9,21 @@ images:
 urls:
   keycloak: "keycloak.contoso.lab"
   debtorapp: "debtorapp.contoso.lab"
+keycloak:
+  namespace: "platform-auth"
+  operatorResourceName: "keycloak"
+  adminApiBaseAddress: "https://keycloak.contoso.lab"
+  realm: "cases"
+  adminClientId: "cases-api-admin"
+  # Provision this secret with the same value in the Keycloak and application namespaces.
+  # In the Keycloak namespace it must carry the operator.keycloak.org/kind label.
+  adminClientSecretName: "cases-api-admin-credentials"
+  adminClientSecretKey: "client-secret"
+  # Must name an existing realm role composite granting query-groups, query-users, and view-users.
+  adminClientServiceAccountRoles:
+    - cases-api-negotiator-reader
+  negotiatorsGroup: "negotiators"
+  syncIntervalMinutes: 5
 POSTGRES_PASSWORD:
 ConnectionStrings:
   casesdb:

@@ -42,7 +42,8 @@ public static class Endpoint
                 })
             .WithName("AddCase")
             .WithSummary("Adds new debt case")
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization("Managers");
     }
 }
 

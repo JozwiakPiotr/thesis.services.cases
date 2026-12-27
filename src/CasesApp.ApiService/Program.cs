@@ -1,4 +1,6 @@
 using CasesApp.ApiService.Features.DebtCases;
+using CasesApp.ApiService.Features.Negotiators;
+using CasesApp.ApiService.Infrastructure.Keycloak;
 using CasesApp.ApiService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -53,10 +55,47 @@ builder.Services
     });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("Managers", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context =>
+            KeycloakGroupClaims.IsMemberOf(context.User, "managers")));
+    options.AddPolicy("CaseReaders", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context =>
+            KeycloakGroupClaims.IsMemberOf(context.User, "managers")
+            || KeycloakGroupClaims.IsMemberOf(context.User, "negotiators")));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
 });
+
+if (builder.Configuration.GetValue<bool>("Keycloak:Admin:SynchronizationEnabled"))
+{
+    builder.Services.AddOptions<KeycloakAdminOptions>()
+        .BindConfiguration("Keycloak:Admin")
+        .Validate(options =>
+            Uri.TryCreate(options.BaseAddress, UriKind.Absolute, out _),
+            "Keycloak:Admin:BaseAddress must be an absolute URI.")
+        .Validate(options => !string.IsNullOrWhiteSpace(options.Realm),
+            "Keycloak:Admin:Realm is required.")
+        .Validate(options => !string.IsNullOrWhiteSpace(options.ClientId),
+            "Keycloak:Admin:ClientId is required.")
+        .Validate(options => !string.IsNullOrWhiteSpace(options.ClientSecret),
+            "Keycloak:Admin:ClientSecret is required.")
+        .Validate(options => !string.IsNullOrWhiteSpace(options.NegotiatorsGroup),
+            "Keycloak:Admin:NegotiatorsGroup is required.")
+        .ValidateOnStart();
+    builder.Services.AddOptions<NegotiatorSyncOptions>()
+        .BindConfiguration("Keycloak:Admin:Sync")
+        .Validate(options => options.IntervalMinutes > 0,
+            "Keycloak:Admin:Sync:IntervalMinutes must be greater than zero.")
+        .ValidateOnStart();
+    builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>();
+    builder.Services.AddScoped<
+        INegotiatorSynchronizationService,
+        NegotiatorSynchronizationService>();
+    builder.Services.AddHostedService<NegotiatorSyncWorker>();
+}
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -82,6 +121,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/", () => "Cases API is running.");
 app.MapDebtCaseEndpoints();
+app.MapNegotiatorEndpoints();
 
 app.MapDefaultEndpoints();
 app.MapPrometheusScrapingEndpoint().AllowAnonymous();

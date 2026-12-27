@@ -58,16 +58,59 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                     b.Property<int>("LifecycleStatus")
                         .HasColumnType("integer");
 
+                    b.Property<string>("NegotiatorId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("OperationalStatus")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NegotiatorId");
+
                     b.ToTable("debt_cases", (string)null);
+                });
+
+            modelBuilder.Entity("CasesApp.ApiService.Domain.Negotiator", b =>
+                {
+                    b.Property<string>("KeycloakUserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("LastSynchronizedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("KeycloakUserId");
+
+                    b.ToTable("negotiators", (string)null);
                 });
 
             modelBuilder.Entity("CasesApp.ApiService.Domain.DebtCase", b =>
                 {
+                    b.HasOne("CasesApp.ApiService.Domain.Negotiator", null)
+                        .WithMany()
+                        .HasForeignKey("NegotiatorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsOne("CasesApp.ApiService.Domain.Debtor", "Debtor", b1 =>
                         {
                             b1.Property<int>("Id")

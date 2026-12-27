@@ -40,6 +40,7 @@ public sealed class DebtCase
     public DebtCaseOperationalStatus OperationalStatus { get; private set; }
     public DateTimeOffset? ActivatedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+    public string? NegotiatorId { get; private set; }
     public Debtor Debtor { get; private set; } = null!;
 
     public static DebtCase Create(
@@ -70,5 +71,15 @@ public sealed class DebtCase
 
         LifecycleStatus = DebtCaseLifecycleStatus.Active;
         ActivatedAt = activatedAt;
+    }
+
+    public void AssignNegotiator(string negotiatorId)
+    {
+        if (string.IsNullOrWhiteSpace(negotiatorId))
+        {
+            throw new ArgumentException("A negotiator ID is required.", nameof(negotiatorId));
+        }
+
+        NegotiatorId = negotiatorId;
     }
 }

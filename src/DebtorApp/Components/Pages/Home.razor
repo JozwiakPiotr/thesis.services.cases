@@ -1,11 +1,19 @@
 @page "/"
 @rendermode InteractiveServer
 @inject IHttpClientFactory HttpClientFactory
+@using System.Net
 
 <PageTitle>Debt cases</PageTitle>
 
 <h1>Debt cases</h1>
 
+@if (message is not null)
+{
+    <div class="alert @messageClass mb-3" role="alert">@message</div>
+}
+
+@if (isManager)
+{
 <section class="card mb-4">
     <h2>Add case</h2>
     <EditForm Model="form" OnValidSubmit="CreateCaseAsync">
@@ -72,12 +80,9 @@
         </div>
 
         <button class="btn btn-primary mt-4" type="submit" disabled="@isSubmitting">Add case</button>
-        @if (message is not null)
-        {
-            <div class="alert @messageClass mt-3" role="alert">@message</div>
-        }
     </EditForm>
 </section>
+}
 
 <section class="card">
     <div class="d-flex justify-content-between align-items-center">
@@ -101,6 +106,11 @@
                     <th>Case number</th>
                     <th>Status</th>
                     <th>System entry date</th>
+                    <th>Negotiator</th>
+                    @if (isManager)
+                    {
+                        <th>Assignment</th>
+                    }
                 </tr>
             </thead>
             <tbody>
@@ -110,6 +120,24 @@
                         <td>@item.CaseNumber</td>
                         <td>@item.Status</td>
                         <td>@item.SystemEntryDate</td>
+                        <td>@NegotiatorName(item.NegotiatorId)</td>
+                        @if (isManager)
+                        {
+                            <td>
+                                <select class="form-select" @bind="item.SelectedNegotiatorId">
+                                    <option value="">Unassigned</option>
+                                    @foreach (var negotiator in negotiators)
+                                    {
+                                        <option value="@negotiator.KeycloakUserId">@negotiator.DisplayName</option>
+                                    }
+                                </select>
+                                <button class="btn btn-sm btn-outline-primary mt-2"
+                                        @onclick="() => AssignNegotiatorAsync(item)"
+                                        disabled="@isLoading">
+                                    Assign
+                                </button>
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -127,17 +155,59 @@
 @code {
     private readonly CaseForm form = new();
     private readonly List<CaseListItem> cases = [];
+    private IReadOnlyList<NegotiatorItem> negotiators = [];
     private int currentPage = 1;
     private int totalPages = 1;
     private int totalItems;
     private bool isLoading = true;
     private bool isSubmitting;
+    private bool isManager;
     private string? message;
     private string messageClass = "alert-info";
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadNegotiatorsAsync();
         await LoadCasesAsync();
+    }
+
+    private async Task LoadNegotiatorsAsync()
+    {
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CasesApi");
+            using var response = await client.GetAsync("api/negotiators");
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                isManager = false;
+                message = "Your account is not recognized as a manager. Check the Keycloak managers group and sign in again.";
+                messageClass = "alert-warning";
+                return;
+            }
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                isManager = false;
+                message = "Your session is not authorized to load negotiators. Sign in again.";
+                messageClass = "alert-warning";
+                return;
+            }
+
+            response.EnsureSuccessStatusCode();
+            isManager = true;
+            negotiators = await response.Content.ReadFromJsonAsync<List<NegotiatorItem>>()
+                ?? [];
+            if (negotiators.Count == 0)
+            {
+                message = "No active negotiators are available. Check the Keycloak group and negotiator synchronization.";
+                messageClass = "alert-warning";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            message = "Could not load negotiators.";
+            messageClass = "alert-danger";
+        }
     }
 
     private async Task CreateCaseAsync()
@@ -189,6 +259,41 @@
         }
     }
 
+    private async Task AssignNegotiatorAsync(CaseListItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.SelectedNegotiatorId))
+        {
+            message = "Select a negotiator before assigning the case.";
+            messageClass = "alert-danger";
+            return;
+        }
+
+        message = null;
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CasesApi");
+            using var response = await client.PutAsJsonAsync(
+                $"api/cases/{Uri.EscapeDataString(item.CaseNumber)}/negotiator",
+                new AssignNegotiatorRequest(item.SelectedNegotiatorId));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                message = $"Could not assign negotiator ({(int)response.StatusCode}).";
+                messageClass = "alert-danger";
+                return;
+            }
+
+            message = "Negotiator assigned successfully.";
+            messageClass = "alert-success";
+            await LoadCasesAsync();
+        }
+        catch (HttpRequestException)
+        {
+            message = "Could not assign the negotiator.";
+            messageClass = "alert-danger";
+        }
+    }
+
     private async Task LoadCasesAsync()
     {
         isLoading = true;
@@ -203,6 +308,11 @@
             if (result is not null)
             {
                 cases.AddRange(result.Items);
+                foreach (var item in cases)
+                {
+                    item.SelectedNegotiatorId = item.NegotiatorId;
+                }
+
                 totalPages = Math.Max(result.TotalPages, 1);
                 totalItems = result.TotalItems;
             }
@@ -217,6 +327,10 @@
             isLoading = false;
         }
     }
+
+    private string NegotiatorName(string? keycloakUserId) =>
+        negotiators.FirstOrDefault(item => item.KeycloakUserId == keycloakUserId)?.DisplayName
+        ?? (keycloakUserId is null ? "Unassigned" : keycloakUserId);
 
     private async Task PreviousPageAsync()
     {
@@ -291,8 +405,19 @@
         int TotalItems,
         int TotalPages);
 
-    private sealed record CaseListItem(
-        string CaseNumber,
-        string Status,
-        DateOnly SystemEntryDate);
+    private sealed record NegotiatorItem(
+        string KeycloakUserId,
+        string Username,
+        string DisplayName);
+
+    private sealed record AssignNegotiatorRequest(string KeycloakUserId);
+
+    private sealed class CaseListItem
+    {
+        public string CaseNumber { get; init; } = string.Empty;
+        public string Status { get; init; } = string.Empty;
+        public DateOnly SystemEntryDate { get; init; }
+        public string? NegotiatorId { get; init; }
+        public string? SelectedNegotiatorId { get; set; }
+    }
 }

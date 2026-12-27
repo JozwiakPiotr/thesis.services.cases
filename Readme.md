@@ -65,6 +65,20 @@ oc get servicemonitor apiservice -n cases
 
 W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace="cases",service="apiservice"}` — wartość `1` oznacza, że Prometheus zbiera metryki API.
 
+## Przypisywanie negocjatorów
+
+Cases API synchronizuje grupę `negotiators` z realm `cases` do lokalnej tabeli co 5 minut. Użytkowników identyfikuje niezmienny Keycloak user ID (`sub`), a odebranie członkostwa dezaktywuje lokalny rekord bez usuwania historii przypisań. Managerzy widzą wszystkie sprawy i mogą je przypisywać; negocjatorzy widzą tylko aktywne sprawy przypisane do ich `sub`. API wymaga claimu `groups` w tokenie użytkownika z wartościami grupy (`managers` i `negotiators`, także w formie ścieżki `/managers`).
+
+Chart tworzy `KeycloakOIDCClient/cases-api-admin` w namespace Operatora (domyślnie `platform-auth`). Keycloak musi mieć włączone `client-admin-api:v2`. Przed reconciliacją Operator wymaga w tym samym namespace Secret `keycloak-admin` z kluczami `client-id` i `client-secret`; klient OIDC o tym ID musi istnieć w realm `master` i mieć uprawnienia administracyjne potrzebne Operatorowi. Ten bootstrap wykonuje administrator Keycloak.
+
+Sekret backendowego klienta `cases-api-admin` musi być dostępny pod tą samą nazwą i kluczem w namespace `cases` oraz namespace Keycloak. Sekret w namespace Keycloak musi mieć etykietę `operator.keycloak.org/kind: KeycloakOIDCClient`. Sekretów nie zapisuj w repozytorium ani w `values.yaml`.
+
+Operatorowe pole `serviceAccountRoles` przyjmuje role realm lub role danego klienta, ale nie mapuje bezpośrednio ról innego klienta, np. `realm-management`. Dlatego w realm `cases` utwórz realm role composite `cases-api-negotiator-reader` i dodaj do niej role klienta `realm-management`: `query-groups`, `query-users` oraz `view-users`. Wartość `keycloak.adminClientServiceAccountRoles` wskazuje tę composite; klient backendu nie potrzebuje uprawnień do modyfikowania użytkowników.
+
+Jeśli trzeba dokończyć bootstrap przez GUI: w realm `master` utwórz poufnego klienta OIDC o ID zgodnym z `client-id` w Secret `keycloak-admin`, włącz service accounts i ustaw jego sekret zgodny z `client-secret` w tym Secrecie. Nadaj temu service account uprawnienia wymagane przez zainstalowaną wersję Admin API do zarządzania klientami; nie dawaj globalnej roli `admin`, jeśli da się zastosować węższe uprawnienia. Następnie w realm `cases` utwórz wspomnianą composite i przypisz do niej trzy role `realm-management`; Operator przypisze ją service account `cases-api-admin`.
+
+Wartości Helm wskazują `keycloak.adminApiBaseAddress` na Admin API dostępny z poda API, ustawiają realm, ID klienta i interwał synchronizacji. Jeśli tokeny użytkowników nie zawierają `groups`, skonfiguruj mapper grup dla access tokenu i UserInfo.
+
 # OIDC
 - [ ] https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/
 - [ ] https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0
