@@ -70,7 +70,7 @@ public class KeycloakAdminCertificateValidatorTests
 
         return request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddMinutes(-1),
-            DateTimeOffset.UtcNow.AddDays(1));
+            DateTimeOffset.UtcNow.AddDays(30));
     }
 
     private static X509Certificate2 CreateServerCertificate(X509Certificate2 root)
@@ -100,7 +100,7 @@ public class KeycloakAdminCertificateValidatorTests
         return request.Create(
             root,
             DateTimeOffset.UtcNow.AddMinutes(-1),
-            DateTimeOffset.UtcNow.AddDays(1),
+            DateTimeOffset.UtcNow.AddDays(7),
             [1, 2, 3]);
     }
 }
