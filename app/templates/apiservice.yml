@@ -13,8 +13,17 @@ spec:
       labels:
         app: apiservice
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: apiservice
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         image: "{{ .Values.images.apiservice.repository }}:{{ .Values.images.apiservice.tag }}"
         envFrom:
           - configMapRef:
@@ -46,6 +55,11 @@ data:
   Keycloak__MetadataAddress: https://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
   Keycloak__Audience: api
   Keycloak__BackchannelBaseAddress: https://{{ .Values.urls.keycloak }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector-collector.observability.svc.cluster.local:4317
+  OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  OTEL_SERVICE_NAME: cases-api
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
   Keycloak__Admin__SynchronizationEnabled: "true"
   Keycloak__Admin__BaseAddress: {{ .Values.keycloak.adminApiBaseAddress | required "keycloak admin API base address missing" | quote }}
   Keycloak__Admin__Realm: {{ .Values.keycloak.realm | quote }}
@@ -59,6 +73,8 @@ kind: Service
 metadata:
   name: apiservice
   namespace: {{ .Release.Namespace }}
+  labels:
+    app: apiservice
 spec:
   selector:
     app: apiservice
