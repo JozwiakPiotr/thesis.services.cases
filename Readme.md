@@ -83,7 +83,9 @@ Operatorowe pole `serviceAccountRoles` przyjmuje role realm lub role danego klie
 
 Jeśli trzeba dokończyć bootstrap przez GUI: w realm `master` utwórz poufnego klienta OIDC o ID zgodnym z `client-id` w Secret `keycloak-admin`, włącz service accounts i ustaw jego sekret zgodny z `client-secret` w tym Secrecie. Nadaj temu service account uprawnienia wymagane przez zainstalowaną wersję Admin API do zarządzania klientami; nie dawaj globalnej roli `admin`, jeśli da się zastosować węższe uprawnienia. Następnie w realm `cases` utwórz wspomnianą composite i przypisz do niej trzy role `realm-management`; Operator przypisze ją service account `cases-api-admin`.
 
-Wartości Helm wskazują `keycloak.adminApiBaseAddress` na Admin API dostępny z poda API, ustawiają realm, ID klienta i interwał synchronizacji. Jeśli tokeny użytkowników nie zawierają `groups`, skonfiguruj mapper grup dla access tokenu i UserInfo.
+Klient Keycloak `debtorapp` musi mieć mapper członkostwa grup w access tokenie: `oidc-group-membership-mapper`, claim `groups`, `access.token.claim=true`, `full.path=false`. Bez tego API nie rozpozna grupy `managers` i ukryje formularz dodawania spraw oraz przypisania. Lokalny realm import konfiguruje ten mapper automatycznie; na istniejącym realmie OpenShift dodaj go do klienta `debtorapp` i zaloguj się ponownie, aby wydać token z claimem.
+
+Wartości Helm wskazują `keycloak.adminApiBaseAddress` na Admin API dostępny z poda API, ustawiają realm, ID klienta i interwał synchronizacji. API montuje wyłącznie `ca.crt` z sekretu `debtorapp-tls` (wystawionego przez ten sam `platform-ca-issuer`) i używa go jako zaufanego CA dla połączeń HTTPS do Admin API. Walidacja nazwy hosta i łańcucha certyfikatu pozostaje włączona; nie zastępuj jej akceptowaniem dowolnych certyfikatów.
 
 # OIDC
 - [ ] https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/

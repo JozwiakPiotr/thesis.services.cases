@@ -76,6 +76,15 @@ if (builder.Configuration.GetValue<bool>("Keycloak:Admin:SynchronizationEnabled"
         .Validate(options =>
             Uri.TryCreate(options.BaseAddress, UriKind.Absolute, out _),
             "Keycloak:Admin:BaseAddress must be an absolute URI.")
+        .Validate(options =>
+            !Uri.TryCreate(options.BaseAddress, UriKind.Absolute, out var baseAddress)
+            || baseAddress.Scheme != Uri.UriSchemeHttps
+            || !string.IsNullOrWhiteSpace(options.CaCertificatePath),
+            "Keycloak:Admin:CaCertificatePath is required when the Admin API uses HTTPS.")
+        .Validate(options =>
+            string.IsNullOrWhiteSpace(options.CaCertificatePath)
+            || File.Exists(options.CaCertificatePath),
+            "Keycloak:Admin:CaCertificatePath must point to an existing CA certificate.")
         .Validate(options => !string.IsNullOrWhiteSpace(options.Realm),
             "Keycloak:Admin:Realm is required.")
         .Validate(options => !string.IsNullOrWhiteSpace(options.ClientId),
@@ -90,7 +99,12 @@ if (builder.Configuration.GetValue<bool>("Keycloak:Admin:SynchronizationEnabled"
         .Validate(options => options.IntervalMinutes > 0,
             "Keycloak:Admin:Sync:IntervalMinutes must be greater than zero.")
         .ValidateOnStart();
-    builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>();
+    var caCertificatePath = builder.Configuration["Keycloak:Admin:CaCertificatePath"];
+    builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>()
+        .ConfigurePrimaryHttpMessageHandler(() =>
+            string.IsNullOrWhiteSpace(caCertificatePath)
+                ? new HttpClientHandler()
+                : new KeycloakAdminHttpMessageHandler(caCertificatePath));
     builder.Services.AddScoped<
         INegotiatorSynchronizationService,
         NegotiatorSynchronizationService>();
