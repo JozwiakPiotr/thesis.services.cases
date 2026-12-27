@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: collector
+  namespace: openshift-logging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cases-application-logs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: collect-application-logs
+subjects:
+  - kind: ServiceAccount
+    name: collector
+    namespace: openshift-logging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cases-application-logs-write
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-logging-write-application-logs
+subjects:
+  - kind: ServiceAccount
+    name: collector
+    namespace: openshift-logging
+---
+apiVersion: loki.grafana.com/v1
+kind: LokiStack
+metadata:
+  name: cases-logs
+  namespace: openshift-logging
+spec:
+  size: 1x.demo
+  storageClassName: lvms-vg1
+  storage:
+    schemas:
+      - version: v13
+        effectiveDate: "2026-12-24"
+    secret:
+      name: loki-s3
+      type: s3
+  tenants:
+    mode: openshift-logging
+  limits:
+    global:
+      retention:
+        days: 7
+---
+apiVersion: observability.openshift.io/v1
+kind: ClusterLogForwarder
+metadata:
+  name: collector
+  namespace: openshift-logging
+spec:
+  serviceAccount:
+    name: collector
+  outputs:
+    - name: cases-logs
+      type: lokiStack
+      tls:
+        ca:
+          configMapName: cases-logs-gateway-ca-bundle
+          key: service-ca.crt
+      lokiStack:
+        target:
+          name: cases-logs
+          namespace: openshift-logging
+        authentication:
+          token:
+            from: serviceAccount
+        dataModel: Viaq
+  pipelines:
+    - name: all-application-logs
+      inputRefs:
+        - application
+      outputRefs:
+        - cases-logs
