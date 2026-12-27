@@ -9,7 +9,7 @@ internal sealed class KeycloakAdminHttpMessageHandler : HttpClientHandler
 
     public KeycloakAdminHttpMessageHandler(string caCertificatePath)
     {
-        trustedRoot = X509Certificate2.CreateFromPemFile(caCertificatePath);
+        trustedRoot = X509Certificate2.CreateFromPem(File.ReadAllText(caCertificatePath));
         ServerCertificateCustomValidationCallback = ValidateServerCertificate;
     }
 

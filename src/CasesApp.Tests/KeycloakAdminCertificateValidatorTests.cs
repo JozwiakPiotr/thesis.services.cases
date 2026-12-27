@@ -8,6 +8,24 @@ namespace CasesApp.Tests;
 public class KeycloakAdminCertificateValidatorTests
 {
     [Test]
+    public void HttpHandlerLoadsCertificateOnlyPemFile()
+    {
+        using var root = CreateRootCertificate();
+        var caCertificatePath = Path.GetTempFileName();
+
+        try
+        {
+            File.WriteAllText(caCertificatePath, root.ExportCertificatePem());
+
+            using var handler = new KeycloakAdminHttpMessageHandler(caCertificatePath);
+        }
+        finally
+        {
+            File.Delete(caCertificatePath);
+        }
+    }
+
+    [Test]
     public void IsValidAcceptsAHostCertificateSignedByTheConfiguredRoot()
     {
         using var root = CreateRootCertificate();
