@@ -8,7 +8,7 @@ spec:
   realm: {{ .Values.keycloak.realm }}
   client:
     enabled: true
-    name: "Cases API user synchronization"
+    displayName: "Cases API user synchronization"
     loginFlows:
       - SERVICE_ACCOUNT
     auth:
