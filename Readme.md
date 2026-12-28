@@ -18,11 +18,44 @@
   - [x] konfiguracja secretów connection string do bazy
   - [x] utworzenie bazy danych i użytkowników
   - [x] dodanie route/ingress
-- [ ] dodanie CI/CD
+- [x] dodanie CI/CD
   - [x] workflow GitHub Actions: testy, walidacja chartu, build i publikacja obu obrazów do GHCR
   - [x] jeden PR aktualizujący tagi `apiservice` i `debtorapp`
-  - [ ] konfiguracja sekretu, ochrony `master` i dostępu klastra do obrazu
-- [ ] przeczytać dokumentacje keycloak, operator i keytab (kerberos)
+  - [x] konfiguracja sekretu, ochrony `master` i dostępu klastra do obrazu
+- [ ] payments
+  - [ ] ręczne dodawanie wpłat (w szczegółach sprawy)
+  - [ ] cykliczne naliczanie odsetek
+- [ ] rozpoczęcie obsługi sprawy
+- [ ] wyświetlanie szczegółów sprawy
+  - kwota ile, spłacono, zostało do zapłaty
+  - odsetki ile, spłacono, zostało do zapłaty
+  - razem do zapłaty zostało
+- [ ] import spraw przez excel
+- [ ] import wpłat przez excel
+- [ ] wyszukiwanie spraw
+  - filtry: przypisane do mnie (negocjator), identyfikator, aktywna
+- [ ] dodawanie spraw do wydzwonienia
+  - nie dzwonimy na sprawy gdzie była deklaracja spłaty i nie została złamana
+- [ ] automatyczne zamykanie sprawy
+  - jeśli spłaci się kwotę i odsetki
+  - albo jeśli zakończy się okres od momentu przyjęcia sprawy (30 dni)
+- [ ] emulator dialera
+  - status agenta (gotowy do rozmowy/niedostępny)
+  - podczas rozmowy widzimy szczegóły sprawy dla której dzwonimy
+  - pod koniec rozmowy można wyklikać czy ktoś złożył deklaracje spłaty
+  - można dodać notatkę
+- [ ] raporty skuteczności ściągania długów
+  - może je generować menadżer
+  - menu raportów jest widoczne dla menadżera
+- [ ] automatyczne generowanie faktury
+  - po zamknięciu sprawy
+  - jeśli spłacona cała to prowizja od całej kwoty
+  - inaczej prowizja od tego co udało się odzyskać
+  - wystarczy policzyć prowizje od zebranych wpłat
+- [ ] lepsze UI
+  - po lewej stronie menu (sprawy, raporty, dialer, importy itp)
+  - potem sub-menu na górze
+  - dodawanie sprawy przez przycisk dodaj sprawę i dopiero wtedy pojawia się formularz
 
 # NICE TO HAVE
 - adcs-issuer
