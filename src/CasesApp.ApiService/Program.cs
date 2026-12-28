@@ -1,5 +1,6 @@
 using CasesApp.ApiService.Features.DebtCases;
 using CasesApp.ApiService.Features.DebtCases.AutoClose;
+using CasesApp.ApiService.Features.DebtCases.Commission;
 using CasesApp.ApiService.Features.DebtCases.Import;
 using CasesApp.ApiService.Features.Dialer;
 using CasesApp.ApiService.Features.Dialer.Services;
@@ -48,11 +49,18 @@ builder.Services.AddHttpClient<IPaymentBalanceClient, PaymentsBalanceClient>()
             : new HttpClientHandler());
 builder.Services.Configure<AutoCloseCasesOptions>(
     builder.Configuration.GetSection("AutoCloseCases"));
+builder.Services.Configure<CommissionOptions>(
+    builder.Configuration.GetSection("Commission"));
 builder.Services.AddOptions<AutoCloseCasesOptions>()
     .Validate(options => options.IntervalMinutes > 0,
         "AutoCloseCases:IntervalMinutes must be greater than zero.")
     .ValidateOnStart();
 builder.Services.AddScoped<AutoCloseCasesService>();
+builder.Services.AddOptions<CommissionOptions>()
+    .Validate(options => options.RatePercent is >= 0 and <= 100,
+        "Commission:RatePercent must be between 0 and 100.")
+    .ValidateOnStart();
+builder.Services.AddScoped<CommissionInvoiceGenerationService>();
 builder.Services.AddHostedService<AutoCloseCasesWorker>();
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

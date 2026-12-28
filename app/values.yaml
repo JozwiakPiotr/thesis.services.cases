@@ -1,13 +1,13 @@
 images:
   apiservice:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-apiservice
-    tag: "sha-9f8313cc3fd0bbb7fa96173581bef13fc9ea5083"
+    tag: "sha-7ea479cfd4b2dfd08a17816a1ff7c7b86158f2ac"
   debtorapp:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-debtorapp
-    tag: "sha-9f8313cc3fd0bbb7fa96173581bef13fc9ea5083"
+    tag: "sha-7ea479cfd4b2dfd08a17816a1ff7c7b86158f2ac"
   paymentsapi:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-paymentsapi
-    tag: "sha-9f8313cc3fd0bbb7fa96173581bef13fc9ea5083"
+    tag: "sha-7ea479cfd4b2dfd08a17816a1ff7c7b86158f2ac"
 
 payments:
   enabled: true
@@ -49,3 +49,5 @@ tls:
   key:
 autoCloseCases:
   intervalMinutes: 5
+commission:
+  ratePercent: 10
