@@ -1,0 +1,350 @@
+@page "/dialer"
+@rendermode InteractiveServer
+@inject IHttpClientFactory HttpClientFactory
+@using System.Net
+
+<PageTitle>Dialer emulator</PageTitle>
+
+<h1>Dialer emulator</h1>
+<p>Simulate negotiator availability and calls. No telephony connection is used.</p>
+
+@if (message is not null)
+{
+    <div class="alert @messageClass mb-3" role="alert">@message</div>
+}
+
+@if (isLoading)
+{
+    <section class="card"><p>Loading dialer...</p></section>
+}
+else if (overview is null)
+{
+    <section class="card">
+        <p>Your account cannot use the dialer. Sign in with an active negotiator account.</p>
+        <button class="btn btn-outline-secondary" @onclick="LoadOverviewAsync">Retry</button>
+    </section>
+}
+else
+{
+    <section class="card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2>Availability</h2>
+                <p class="mb-0">Current status: <strong>@overview.Availability</strong></p>
+            </div>
+            <select class="form-select w-auto"
+                    aria-label="Negotiator availability"
+                    value="@overview.Availability"
+                    @onchange="SetAvailabilityAsync"
+                    disabled="@(isSubmitting || overview.ActiveCall is not null)">
+                <option value="Unavailable">Unavailable</option>
+                <option value="Ready">Ready</option>
+            </select>
+        </div>
+    </section>
+
+    @if (overview.ActiveCall is { } activeCall)
+    {
+        <section class="card mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <h2>Simulated call in progress</h2>
+                    <p>Started @activeCall.StartedAt.ToLocalTime().ToString("g")</p>
+                </div>
+                <span class="badge text-bg-warning">Unavailable during call</span>
+            </div>
+
+            <h3>Case @activeCall.Case.CaseNumber</h3>
+            <dl class="row">
+                <dt class="col-sm-3">Debtor</dt>
+                <dd class="col-sm-9">@activeCall.Case.DebtorName</dd>
+                <dt class="col-sm-3">Tax ID</dt>
+                <dd class="col-sm-9">@activeCall.Case.DebtorTaxId</dd>
+                <dt class="col-sm-3">External reference</dt>
+                <dd class="col-sm-9">@activeCall.Case.ExternalReferenceNumber</dd>
+                <dt class="col-sm-3">Document</dt>
+                <dd class="col-sm-9">@activeCall.Case.DocumentNumber</dd>
+                <dt class="col-sm-3">Issue date</dt>
+                <dd class="col-sm-9">@activeCall.Case.IssueDate</dd>
+                <dt class="col-sm-3">Case due date</dt>
+                <dd class="col-sm-9">@activeCall.Case.DueDate</dd>
+                <dt class="col-sm-3">Status</dt>
+                <dd class="col-sm-9">@activeCall.Case.LifecycleStatus</dd>
+                <dt class="col-sm-3">Address</dt>
+                <dd class="col-sm-9">
+                    @if (activeCall.Case.Addresses.Count == 0)
+                    {
+                        <span>No address on file.</span>
+                    }
+                    else
+                    {
+                        @foreach (var address in activeCall.Case.Addresses)
+                        {
+                            <span>@address.Street @address.BuildingNumber @address.ApartmentNumber, @address.PostalCode @address.City, @address.Country</span>
+                        }
+                    }
+                </dd>
+            </dl>
+
+            <hr />
+            <h3>End call</h3>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="form-check">
+                        <input id="contactMade" class="form-check-input" type="checkbox" @bind="endForm.ContactMade" />
+                        <label class="form-check-label" for="contactMade">Reached the debtor</label>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check">
+                        <input id="promiseMade" class="form-check-input" type="checkbox" @bind="endForm.PaymentPromiseMade" />
+                        <label class="form-check-label" for="promiseMade">Payment promised</label>
+                    </div>
+                </div>
+                @if (endForm.PaymentPromiseMade)
+                {
+                    <div class="col-md-4">
+                        <label class="form-label" for="promiseDueDate">Payment due date</label>
+                        <InputDate id="promiseDueDate" class="form-control" @bind-Value="endForm.PaymentPromiseDueDate" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="promiseOutcome">Promise outcome</label>
+                        <select id="promiseOutcome" class="form-select" @bind="endForm.PaymentPromiseOutcome">
+                            <option value="Pending">Pending</option>
+                            <option value="Fulfilled">Fulfilled</option>
+                            <option value="Broken">Broken</option>
+                        </select>
+                    </div>
+                }
+                <div class="col-12">
+                    <label class="form-label" for="callNotes">Call notes</label>
+                    <textarea id="callNotes" class="form-control" rows="4" maxlength="4000"
+                              @bind="endForm.Notes"></textarea>
+                </div>
+            </div>
+            <button class="btn btn-primary mt-3"
+                    @onclick="() => EndCallAsync(activeCall.Id)"
+                    disabled="@(isSubmitting || endForm.PaymentPromiseMade && endForm.PaymentPromiseDueDate is null)">
+                End simulated call
+            </button>
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <h2>Start a simulated call</h2>
+            @if (overview.AvailableCases.Count == 0)
+            {
+                <p>No active cases are assigned to you.</p>
+            }
+            else
+            {
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-8">
+                        <label class="form-label" for="caseNumber">Assigned active case</label>
+                        <select id="caseNumber" class="form-select" @bind="selectedCaseNumber">
+                            @foreach (var item in overview.AvailableCases)
+                            {
+                                <option value="@item.CaseNumber">
+                                    @item.CaseNumber — @item.DebtorName (due @item.DueDate)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-primary"
+                                @onclick="StartCallAsync"
+                                disabled="@(isSubmitting || overview.Availability != "Ready" || string.IsNullOrWhiteSpace(selectedCaseNumber))">
+                            Start simulated call
+                        </button>
+                    </div>
+                </div>
+                @if (overview.Availability != "Ready")
+                {
+                    <p class="text-muted mt-3 mb-0">Set availability to Ready before starting a call.</p>
+                }
+            }
+        </section>
+    }
+}
+
+@code {
+    private DialerOverview? overview;
+    private EndCallForm endForm = new();
+    private string? selectedCaseNumber;
+    private string? message;
+    private string messageClass = "alert-info";
+    private bool isLoading = true;
+    private bool isSubmitting;
+
+    protected override Task OnInitializedAsync() => LoadOverviewAsync();
+
+    private async Task LoadOverviewAsync()
+    {
+        isLoading = true;
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CasesApi");
+            using var response = await client.GetAsync("api/dialer");
+            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            {
+                overview = null;
+                return;
+            }
+
+            response.EnsureSuccessStatusCode();
+            overview = await response.Content.ReadFromJsonAsync<DialerOverview>();
+            selectedCaseNumber = overview?.AvailableCases.FirstOrDefault()?.CaseNumber;
+            if (overview?.ActiveCall is null)
+            {
+                endForm = new EndCallForm();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            SetMessage("Could not load the dialer.", "alert-danger");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SetAvailabilityAsync(ChangeEventArgs args)
+    {
+        if (args.Value?.ToString() is not { } availability)
+        {
+            return;
+        }
+
+        await SendCommandAsync(
+            () => HttpClientFactory.CreateClient("CasesApi").PutAsJsonAsync(
+                "api/dialer/availability",
+                new { availability }),
+            "Availability updated.");
+    }
+
+    private async Task StartCallAsync()
+    {
+        if (string.IsNullOrWhiteSpace(selectedCaseNumber))
+        {
+            return;
+        }
+
+        await SendCommandAsync(
+            () => HttpClientFactory.CreateClient("CasesApi").PostAsJsonAsync(
+                "api/dialer/calls",
+                new { caseNumber = selectedCaseNumber }),
+            "Simulated call started.");
+    }
+
+    private async Task EndCallAsync(Guid callId)
+    {
+        var client = HttpClientFactory.CreateClient("CasesApi");
+        await SendCommandAsync(
+            () => client.PostAsJsonAsync(
+                $"api/dialer/calls/{callId}/end",
+                new
+                {
+                    ContactMade = endForm.ContactMade || endForm.PaymentPromiseMade,
+                    endForm.PaymentPromiseMade,
+                    PaymentPromiseDueDate = endForm.PaymentPromiseMade
+                        ? endForm.PaymentPromiseDueDate
+                        : null,
+                    PaymentPromiseOutcome = endForm.PaymentPromiseMade
+                        ? endForm.PaymentPromiseOutcome
+                        : null,
+                    endForm.Notes
+                }),
+            "Call outcome saved.");
+    }
+
+    private async Task SendCommandAsync(
+        Func<Task<HttpResponseMessage>> sendAsync,
+        string successMessage)
+    {
+        isSubmitting = true;
+        message = null;
+        try
+        {
+            using var response = await sendAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                var detail = await response.Content.ReadAsStringAsync();
+                SetMessage(
+                    string.IsNullOrWhiteSpace(detail)
+                        ? $"The request failed ({(int)response.StatusCode})."
+                        : detail,
+                    "alert-danger");
+                return;
+            }
+
+            SetMessage(successMessage, "alert-success");
+            await LoadOverviewAsync();
+        }
+        catch (HttpRequestException)
+        {
+            SetMessage("Could not complete the dialer request.", "alert-danger");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void SetMessage(string text, string style)
+    {
+        message = text;
+        messageClass = style;
+    }
+
+    private sealed class EndCallForm
+    {
+        public bool ContactMade { get; set; }
+        public bool PaymentPromiseMade { get; set; }
+        public DateOnly? PaymentPromiseDueDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public string PaymentPromiseOutcome { get; set; } = "Pending";
+        public string? Notes { get; set; }
+    }
+
+    private sealed record DialerOverview(
+        string Availability,
+        CallResponse? ActiveCall,
+        IReadOnlyList<AvailableCase> AvailableCases);
+
+    private sealed record AvailableCase(
+        string CaseNumber,
+        string ExternalReferenceNumber,
+        DateOnly DueDate,
+        string DebtorName);
+
+    private sealed record CallResponse(
+        Guid Id,
+        DateTimeOffset StartedAt,
+        DateTimeOffset? EndedAt,
+        bool? ContactMade,
+        bool? PaymentPromiseMade,
+        DateOnly? PaymentPromiseDueDate,
+        string? PaymentPromiseOutcome,
+        string? Notes,
+        CaseDetails Case);
+
+    private sealed record CaseDetails(
+        string CaseNumber,
+        string ExternalReferenceNumber,
+        string DocumentNumber,
+        DateOnly IssueDate,
+        DateOnly DueDate,
+        string LifecycleStatus,
+        string DebtorName,
+        string DebtorTaxId,
+        IReadOnlyList<CaseAddress> Addresses);
+
+    private sealed record CaseAddress(
+        string Country,
+        string City,
+        string PostalCode,
+        string? Street,
+        string BuildingNumber,
+        string? ApartmentNumber);
+}
