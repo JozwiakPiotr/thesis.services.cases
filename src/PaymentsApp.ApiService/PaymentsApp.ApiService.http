@@ -74,3 +74,8 @@ Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 
 < ./payments.xlsx
 --PaymentWorkbook--
+
+### Generate a collection-effectiveness report for payments received in a date range
+GET {{PaymentsApp_HostAddress}}/api/reports/collection-effectiveness?from=2026-01-01&to=2026-12-31
+Accept: application/json
+Authorization: Bearer {{accessToken}}
