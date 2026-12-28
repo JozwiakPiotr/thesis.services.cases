@@ -59,12 +59,21 @@ h1, h2, h3 {
 }
 
 .case-number-link {
+    color: #475569;
     font-weight: 700;
     text-decoration: none;
+    transition: color .15s ease;
 }
 
 .case-number-link:hover {
+    color: #0f766e;
     text-decoration: underline;
+}
+
+.case-number-link:focus-visible {
+    border-radius: .15rem;
+    outline: 2px solid #0f766e;
+    outline-offset: 3px;
 }
 
 .case-panel {
