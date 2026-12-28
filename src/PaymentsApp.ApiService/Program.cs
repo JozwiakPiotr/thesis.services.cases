@@ -6,7 +6,9 @@ using PaymentsApp.ApiService.Features.InterestAccrual;
 using PaymentsApp.ApiService.Features.Payments;
 using PaymentsApp.ApiService.Features.PaymentImport;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
+using PaymentsApp.ApiService.Infrastructure.Keycloak;
 using AccountEndpoints = PaymentsApp.ApiService.Features.Accounts.Endpoint;
+using CollectionEffectivenessEndpoints = PaymentsApp.ApiService.Features.CollectionEffectiveness.Endpoint;
 using PaymentEndpoints = PaymentsApp.ApiService.Features.Payments.Endpoint;
 using PaymentImportEndpoints = PaymentsApp.ApiService.Features.PaymentImport.Endpoint;
 using Microsoft.IdentityModel.Protocols;
@@ -82,14 +84,7 @@ builder.Services
     });
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy(
-        "Managers",
-        policy => policy.RequireAssertion(context =>
-            context.User.FindAll("groups").Any(claim =>
-                string.Equals(
-                    claim.Value.Trim('/').Split('/').LastOrDefault(),
-                    "managers",
-                    StringComparison.OrdinalIgnoreCase))));
+    options.AddPolicy(ManagerAuthorization.PolicyName, ManagerAuthorization.CreatePolicy());
     options.AddPolicy(
         "BalanceReaders",
         policy => policy
@@ -205,6 +200,7 @@ app.MapGet("/", () => "Payments API is running.");
 AccountEndpoints.Map(app);
 PaymentEndpoints.Map(app);
 PaymentImportEndpoints.Map(app);
+CollectionEffectivenessEndpoints.Map(app);
 app.MapDefaultEndpoints();
 app.MapPrometheusScrapingEndpoint().AllowAnonymous();
 
