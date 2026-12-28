@@ -25,15 +25,16 @@
 - [ ] payments
   - [x] ręczne dodawanie wpłat (w szczegółach sprawy; jawny podział na kapitał, odsetki i koszty)
   - [ ] cykliczne naliczanie odsetek
-- [ ] rozpoczęcie obsługi sprawy
+- [x] rozpoczęcie obsługi sprawy
 - [x] wyświetlanie szczegółów sprawy
   - kwota ile, spłacono, zostało do zapłaty
   - odsetki ile, spłacono, zostało do zapłaty
   - razem do zapłaty zostało
-- [ ] import spraw przez excel
+- [x] import spraw przez excel
 - [ ] import wpłat przez excel
-- [ ] wyszukiwanie spraw
+- [x] wyszukiwanie spraw
   - filtry: przypisane do mnie (negocjator), identyfikator, aktywna
+  - widok: `/cases/search`
 - [ ] dodawanie spraw do wydzwonienia
   - nie dzwonimy na sprawy gdzie była deklaracja spłaty i nie została złamana
 - [ ] automatyczne zamykanie sprawy
@@ -56,6 +57,28 @@
   - po lewej stronie menu (sprawy, raporty, dialer, importy itp)
   - potem sub-menu na górze
   - dodawanie sprawy przez przycisk dodaj sprawę i dopiero wtedy pojawia się formularz
+
+## Import spraw z Excela
+
+Menadżer może zaimportować sprawy na stronie `/cases/import` w aplikacji. Plik musi zawierać arkusz `Cases`; każdy niepusty wiersz od drugiego wiersza oznacza jedną sprawę. Nagłówki (wielkość liter nie ma znaczenia) muszą wystąpić dokładnie raz; kolejność kolumn może być dowolna:
+
+| Nagłówek | Wymagany | Oczekiwana wartość |
+| --- | --- | --- |
+| `CreditorId` | tak | tekst będący identyfikatorem GUID wierzyciela |
+| `DebtorName` | tak | imię i nazwisko / nazwa dłużnika, maks. 200 znaków |
+| `TaxId` | tak | identyfikator podatkowy jako tekst (zachowuje zera wiodące), maks. 50 znaków |
+| `ExternalReferenceNumber` | tak | zewnętrzny numer referencyjny, maks. 200 znaków |
+| `DocumentNumber` | tak | numer dokumentu, maks. 200 znaków |
+| `IssueDate` | tak | data Excela albo tekst `RRRR-MM-DD` |
+| `DueDate` | tak | data Excela albo tekst `RRRR-MM-DD`, nie wcześniejsza niż `IssueDate` |
+| `Country` | tak | dwuliterowy kod kraju, np. `PL` |
+| `City` | tak | miasto, maks. 200 znaków |
+| `PostalCode` | tak | kod pocztowy, maks. 30 znaków |
+| `Street` | nie | ulica, maks. 200 znaków |
+| `BuildingNumber` | tak | numer budynku, maks. 50 znaków |
+| `ApartmentNumber` | nie | numer lokalu, maks. 50 znaków |
+
+Przykładowy wiersz danych: `d867b81b-762c-4a59-9abd-90dcc404d11b | Ada Example | 0012345678 | EXT-001 | DOC-001 | 2026-01-02 | 2026-02-02 | PL | Warsaw | 00-001 | Main Street | 10 |` (kolumny w kolejności z tabeli; ostatnia wartość jest pusta). Wymagane wartości tekstowe należy wprowadzić jako tekst komórki, a nie formułę. Import przyjmuje pliki do 5 MiB i maksymalnie 500 wierszy spraw. Błędne wiersze są pokazane z numerem wiersza i opisem walidacji; poprawne wiersze są zapisane atomowo w jednej transakcji.
 
 # NICE TO HAVE
 - adcs-issuer
@@ -117,6 +140,12 @@ W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace
 ## Przypisywanie negocjatorów
 
 Cases API synchronizuje grupę `negotiators` z realm `cases` do lokalnej tabeli co 5 minut. Użytkowników identyfikuje niezmienny Keycloak user ID (`sub`), a odebranie członkostwa dezaktywuje lokalny rekord bez usuwania historii przypisań. Managerzy widzą wszystkie sprawy i mogą je przypisywać; negocjatorzy widzą tylko aktywne sprawy przypisane do ich `sub`. API wymaga claimu `groups` w tokenie użytkownika z wartościami grupy (`managers` i `negotiators`, także w formie ścieżki `/managers`).
+
+Lista spraw obsługuje filtrowanie po identyfikatorze (bez uwzględniania wielkości liter), aktywnym statusie i przypisaniu do aktualnego użytkownika. Filtr przypisania korzysta wyłącznie z `sub` w uwierzytelnionym tokenie; negocjatorzy pozostają ograniczeni do własnych spraw niezależnie od parametrów żądania.
+
+## Rozpoczęcie obsługi sprawy
+
+Manager może rozpocząć obsługę sprawy ze statusem `Draft` bezpośrednio z listy spraw w DebtorApp. Powoduje to przejście do statusu `Active`; przycisk nie jest pokazywany dla pozostałych statusów. Endpoint wymaga członkostwa w grupie `managers`, zwraca `204` po powodzeniu, `404` dla nieistniejącej sprawy i `409` gdy sprawa nie jest już w stanie `Draft`.
 
 Chart tworzy `KeycloakOIDCClient/cases-api-admin` w namespace Operatora (domyślnie `platform-auth`). Keycloak musi mieć włączone `client-admin-api:v2`. Przed reconciliacją Operator wymaga w tym samym namespace Secret `keycloak-admin` z kluczami `client-id` i `client-secret`; klient OIDC o tym ID musi istnieć w realm `master` i mieć uprawnienia administracyjne potrzebne Operatorowi. Ten bootstrap wykonuje administrator Keycloak.
 

@@ -1,4 +1,5 @@
 using CasesApp.ApiService.Features.DebtCases;
+using CasesApp.ApiService.Features.DebtCases.Import;
 using CasesApp.ApiService.Features.Dialer;
 using CasesApp.ApiService.Features.Dialer.Services;
 using CasesApp.ApiService.Features.Negotiators;
@@ -21,6 +22,10 @@ builder.AddNpgsqlDbContext<DebtCaseDbContext>("cases");
 
 // Add services to the container.
 builder.Services.AddProblemDetails();
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    options.MultipartBodyLengthLimit = CaseWorkbookImportService.MaximumWorkbookBytes + 64 * 1024);
+builder.Services.AddSingleton<WorkbookReader>();
+builder.Services.AddScoped<ICaseWorkbookImportService, CaseWorkbookImportService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

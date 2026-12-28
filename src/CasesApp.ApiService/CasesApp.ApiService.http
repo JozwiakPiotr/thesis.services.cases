@@ -55,12 +55,26 @@ Authorization: Bearer {{accessToken}}
 }
 
 ###
+POST {{ApiService_HostAddress}}/api/cases/commands/activate
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "caseNumber": "CASE-00000000000000000000000000000000"
+}
+
+###
 GET {{ApiService_HostAddress}}/api/cases
 Accept: application/json
 Authorization: Bearer {{accessToken}}
 
 ###
 GET {{ApiService_HostAddress}}/api/cases/CASE-00000000000000000000000000000000
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+GET {{ApiService_HostAddress}}/api/cases?assignedToMe=true&caseNumber=CASE-0001&activeOnly=true&page=1&pageSize=10
 Accept: application/json
 Authorization: Bearer {{accessToken}}
 
@@ -106,5 +120,4 @@ Authorization: Bearer {{accessToken}}
   "paymentPromiseOutcome": "Pending",
   "notes": "Debtor agreed to pay by the due date."
 }
-
 ###
