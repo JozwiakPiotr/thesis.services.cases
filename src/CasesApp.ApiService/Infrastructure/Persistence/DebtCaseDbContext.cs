@@ -8,6 +8,7 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
     : DbContext(options)
 {
     public DbSet<DebtCase> DebtCases => Set<DebtCase>();
+    public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
     public DbSet<Negotiator> Negotiators => Set<Negotiator>();
     public DbSet<DialerCall> DialerCalls => Set<DialerCall>();
 
@@ -113,5 +114,25 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
                 address.HasKey(item => item.Id);
             });
         });
+
+        var commissionInvoice = modelBuilder.Entity<CommissionInvoice>();
+        commissionInvoice.ToTable("commission_invoices");
+        commissionInvoice.HasKey(invoice => invoice.Id);
+        commissionInvoice.Property(invoice => invoice.Id).ValueGeneratedNever();
+        commissionInvoice.HasIndex(invoice => invoice.DebtCaseId).IsUnique();
+        commissionInvoice.Property(invoice => invoice.Currency)
+            .HasMaxLength(3)
+            .IsRequired();
+        commissionInvoice.Property(invoice => invoice.CalculationBasis)
+            .HasConversion<int>()
+            .IsRequired();
+        commissionInvoice.Property(invoice => invoice.CommissionBase).HasPrecision(18, 2);
+        commissionInvoice.Property(invoice => invoice.RatePercent).HasPrecision(5, 2);
+        commissionInvoice.Property(invoice => invoice.CommissionAmount).HasPrecision(18, 2);
+        commissionInvoice.Property(invoice => invoice.GeneratedAt).IsRequired();
+        commissionInvoice.HasOne<DebtCase>()
+            .WithMany()
+            .HasForeignKey(invoice => invoice.DebtCaseId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

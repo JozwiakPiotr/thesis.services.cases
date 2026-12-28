@@ -1,3 +1,4 @@
+using CasesApp.ApiService.Features.DebtCases.Commission;
 using Microsoft.Extensions.Options;
 
 namespace CasesApp.ApiService.Features.DebtCases.AutoClose;
@@ -19,6 +20,9 @@ public sealed class AutoCloseCasesWorker(
                 await using var scope = serviceScopeFactory.CreateAsyncScope();
                 var service = scope.ServiceProvider.GetRequiredService<AutoCloseCasesService>();
                 await service.ProcessAsync(stoppingToken);
+                var invoiceService =
+                    scope.ServiceProvider.GetRequiredService<CommissionInvoiceGenerationService>();
+                await invoiceService.ProcessAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

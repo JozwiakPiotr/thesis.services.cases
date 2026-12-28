@@ -50,9 +50,8 @@
   - menu raportów jest widoczne dla menadżera
 - [ ] automatyczne generowanie faktury
   - po zamknięciu sprawy
-  - jeśli spłacona cała to prowizja od całej kwoty
-  - inaczej prowizja od tego co udało się odzyskać
-  - wystarczy policzyć prowizje od zebranych wpłat
+  - przy pełnej spłacie podstawa prowizji to pełna kwota konta, w pozostałych przypadkach suma faktycznie zebranych wpłat
+  - tymczasowa stawka prowizji wynosi 10%; można ją zmienić przez `Commission:RatePercent` (zmienna środowiskowa `Commission__RatePercent`, w Helm `commission.ratePercent`)
 - [ ] lepsze UI
   - po lewej stronie menu (sprawy, raporty, dialer, importy itp)
   - potem sub-menu na górze
@@ -97,6 +96,8 @@ Manager może zaimportować wpłaty na stronie `/payments/import` albo przez end
 Przykładowy wiersz: `d867b81b-762c-4a59-9abd-90dcc404d11b | receipt-2026-001 | 2026-12-01 | 300.00 | 250.00 | 40.00 | 10.00`. Identyfikatory należy zapisać jako tekst, datę można podać jako komórkę daty Excela lub tekst ISO 8601, a kwoty jako wartości liczbowe. Alokacje muszą sumować się do kwoty całkowitej, nie przekraczać pozostałych sald konta, a data nie może być przyszła. Plik może mieć maksymalnie 5 MiB i 500 wierszy płatności.
 
 Każdy wiersz jest rozliczany niezależnie i otrzymuje wynik `Imported`, `Duplicate` albo `Failed`; nieudane wiersze nie są raportowane jako zaimportowane. Idempotencja jest wymuszana dla pary konto + `ExternalId`, także przez unikalny indeks bazy danych. Ponowne przesłanie tego samego identyfikatora dla danego konta zwraca jawny wynik duplikatu, bez ponownego zwiększenia salda.
+
+Po zamknięciu sprawy system zapisuje jedną fakturę prowizyjną na sprawę, z podstawą, stawką, kwotą i walutą. Jeśli całe saldo konta zostało zebrane, podstawa obejmuje pełną kwotę konta; w przeciwnym razie jest sumą kwot faktycznie zaksięgowanych na koncie. Generowanie ponawia się przy kolejnych cyklach, gdy dane konta w Payments API są chwilowo niedostępne. Stawka `Commission:RatePercent` ma jawny, tymczasowy domyślny poziom 10% i można ją nadpisać konfiguracją aplikacji lub wartością Helm `commission.ratePercent`.
 
 # NICE TO HAVE
 - adcs-issuer

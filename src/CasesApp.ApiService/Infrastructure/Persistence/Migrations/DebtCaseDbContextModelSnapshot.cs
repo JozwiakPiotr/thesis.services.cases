@@ -22,6 +22,45 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CasesApp.ApiService.Domain.CommissionInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CalculationBasis")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("CommissionBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("DebtCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DebtCaseId")
+                        .IsUnique();
+
+                    b.ToTable("commission_invoices", (string)null);
+                });
+
             modelBuilder.Entity("CasesApp.ApiService.Domain.DebtCase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -171,6 +210,15 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_dialer_calls_promise_outcome", "\"PaymentPromiseOutcome\" IS NULL OR \"PaymentPromiseOutcome\" IN (0, 1, 2)");
                         });
+                });
+
+            modelBuilder.Entity("CasesApp.ApiService.Domain.CommissionInvoice", b =>
+                {
+                    b.HasOne("CasesApp.ApiService.Domain.DebtCase", null)
+                        .WithMany()
+                        .HasForeignKey("DebtCaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CasesApp.ApiService.Domain.DebtCase", b =>

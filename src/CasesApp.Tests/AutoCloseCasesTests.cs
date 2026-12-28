@@ -129,7 +129,7 @@ public class AutoCloseCasesTests
             Assert.That(request.Headers.Authorization?.Scheme, Is.EqualTo("Bearer"));
             Assert.That(request.Headers.Authorization?.Parameter, Is.EqualTo("fake-token"));
             return JsonResponse(
-                """{"principal":{"remaining":0},"interest":{"remaining":0},"costsRemaining":25,"totalRemaining":25}""");
+                """{"caseId":"00000000-0000-0000-0000-000000000000","currency":"PLN","interestType":"None","interestRate":0,"principal":{"original":100,"paid":100,"remaining":0},"interest":{"accrued":20,"paid":20,"remaining":0},"costsRemaining":25,"totalRemaining":25,"totalOriginal":130,"totalPaid":120}""");
         });
         using var httpClient = new HttpClient(handler);
         var client = new PaymentsBalanceClient(
@@ -149,6 +149,10 @@ public class AutoCloseCasesTests
         Assert.That(balance.PrincipalRemaining, Is.Zero);
         Assert.That(balance.InterestRemaining, Is.Zero);
         Assert.That(balance.CostsRemaining, Is.EqualTo(25));
+        Assert.That(balance.Currency, Is.EqualTo("PLN"));
+        Assert.That(balance.TotalOriginal, Is.EqualTo(130));
+        Assert.That(balance.TotalPaid, Is.EqualTo(120));
+        Assert.That(balance.TotalRemaining, Is.EqualTo(25));
     }
 
     [Test]

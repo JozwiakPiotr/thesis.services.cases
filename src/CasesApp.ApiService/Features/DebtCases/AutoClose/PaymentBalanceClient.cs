@@ -22,7 +22,11 @@ public sealed class PaymentsBalanceOptions
 public sealed record PaymentAccountBalance(
     decimal PrincipalRemaining,
     decimal InterestRemaining,
-    decimal CostsRemaining = 0);
+    decimal CostsRemaining = 0,
+    string Currency = "PLN",
+    decimal TotalOriginal = 0,
+    decimal TotalPaid = 0,
+    decimal TotalRemaining = 0);
 
 public sealed class PaymentsBalanceClient(
     HttpClient httpClient,
@@ -52,11 +56,23 @@ public sealed class PaymentsBalanceClient(
         var balance = await response.Content.ReadFromJsonAsync<AccountBalanceResponse>(
             cancellationToken)
             ?? throw new InvalidOperationException("Payments API returned an empty balance response.");
+        if (string.IsNullOrWhiteSpace(balance.Currency)
+            || balance.TotalOriginal is null
+            || balance.TotalPaid is null
+            || balance.TotalRemaining is null)
+        {
+            throw new InvalidOperationException(
+                "Payments API returned incomplete account totals required for commission calculation.");
+        }
 
         return new PaymentAccountBalance(
             balance.Principal.Remaining,
             balance.Interest.Remaining,
-            balance.CostsRemaining);
+            balance.CostsRemaining,
+            balance.Currency,
+            balance.TotalOriginal.Value,
+            balance.TotalPaid.Value,
+            balance.TotalRemaining.Value);
     }
 
     private async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
@@ -124,9 +140,13 @@ public sealed class PaymentsBalanceClient(
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
 
     private sealed record AccountBalanceResponse(
+        string? Currency,
         PrincipalBalance Principal,
         InterestBalance Interest,
-        decimal CostsRemaining);
+        decimal CostsRemaining,
+        decimal? TotalOriginal,
+        decimal? TotalPaid,
+        decimal? TotalRemaining);
 
     private sealed record PrincipalBalance(decimal Remaining);
 

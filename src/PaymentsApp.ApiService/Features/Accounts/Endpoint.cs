@@ -104,7 +104,9 @@ public static class Endpoint
                             account.InterestPaid,
                             interestRemaining),
                         costsRemaining,
-                        principalRemaining + interestRemaining + costsRemaining));
+                        principalRemaining + interestRemaining + costsRemaining,
+                        account.PrincipalOriginal + account.InterestAccrued + account.AdditionalCosts,
+                        account.PrincipalPaid + account.InterestPaid + account.AdditionalCostsPaid));
                 })
             .WithName("GetAccountBalance")
             .WithSummary("Gets account balance")
@@ -162,7 +164,9 @@ public sealed record AccountBalanceResponse(
     PrincipalBalance Principal,
     InterestBalance Interest,
     decimal CostsRemaining,
-    decimal TotalRemaining);
+    decimal TotalRemaining,
+    decimal TotalOriginal,
+    decimal TotalPaid);
 
 /// <summary>Principal balance split into original, paid, and remaining amounts.</summary>
 public sealed record PrincipalBalance(
