@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using PaymentsApp.ApiService.Features.Accounts;
+using PaymentsApp.ApiService.Features.InterestAccrual;
 using PaymentsApp.ApiService.Features.Payments;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
 using AccountEndpoints = PaymentsApp.ApiService.Features.Accounts.Endpoint;
@@ -15,6 +16,8 @@ builder.AddServiceDefaults();
 builder.AddNpgsqlDbContext<PaymentsDbContext>("payments");
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<InterestAccrualService>();
+builder.Services.AddHostedService<InterestAccrualWorker>();
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -71,6 +74,62 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
     await dbContext.Database.EnsureCreatedAsync();
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        ALTER TABLE financial_accounts
+            ADD COLUMN IF NOT EXISTS "InterestRate" numeric(9, 6) NOT NULL DEFAULT 0;
+        """);
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        ALTER TABLE financial_accounts
+            ADD COLUMN IF NOT EXISTS "InterestType" integer NOT NULL DEFAULT 0;
+        """);
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        ALTER TABLE financial_accounts
+            ADD COLUMN IF NOT EXISTS "InterestLastCalculatedAt" timestamp with time zone
+                NOT NULL DEFAULT CURRENT_TIMESTAMP;
+        """);
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        ALTER TABLE financial_accounts
+            ADD COLUMN IF NOT EXISTS "InterestAccrualRemainder" numeric(18, 8)
+                NOT NULL DEFAULT 0;
+        """);
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'CK_financial_accounts_interest_type'
+                  AND conrelid = 'financial_accounts'::regclass
+            ) THEN
+                ALTER TABLE financial_accounts
+                    ADD CONSTRAINT "CK_financial_accounts_interest_type"
+                    CHECK ("InterestType" IN (0, 1, 2));
+            END IF;
+        END
+        $$;
+        """);
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conname = 'CK_financial_accounts_interest_rate'
+                  AND conrelid = 'financial_accounts'::regclass
+            ) THEN
+                ALTER TABLE financial_accounts
+                    ADD CONSTRAINT "CK_financial_accounts_interest_rate"
+                    CHECK ("InterestRate" >= 0 AND "InterestRate" <= 1000);
+            END IF;
+        END
+        $$;
+        """);
     // EnsureCreated does not add tables to a database created by an earlier model version.
     await dbContext.Database.ExecuteSqlRawAsync(
         """

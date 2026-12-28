@@ -45,10 +45,12 @@ jobs:
         run: |
           helm lint app
           helm template cases app --namespace cases
+          helm lint app --set payments.enabled=true
+          helm template cases app --namespace cases --set payments.enabled=true
 
       - name: Build application images
         if: github.event_name == 'pull_request'
-        run: docker compose build apiservice debtorapp
+        run: docker compose build apiservice debtorapp paymentsapi
 
   publish:
     if: >-
@@ -80,13 +82,17 @@ jobs:
           tag="sha-${GITHUB_SHA}"
           apiservice_image="${repository}-apiservice"
           debtorapp_image="${repository}-debtorapp"
+          paymentsapi_image="${repository}-paymentsapi"
 
           echo "apiservice_name=${apiservice_image}" >> "$GITHUB_OUTPUT"
           echo "apiservice_tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "debtorapp_name=${debtorapp_image}" >> "$GITHUB_OUTPUT"
           echo "debtorapp_tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "paymentsapi_name=${paymentsapi_image}" >> "$GITHUB_OUTPUT"
+          echo "paymentsapi_tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "APISERVICE_IMAGE=${apiservice_image}:${tag}" >> "$GITHUB_ENV"
           echo "DEBTORAPP_IMAGE=${debtorapp_image}:${tag}" >> "$GITHUB_ENV"
+          echo "PAYMENTSAPI_IMAGE=${paymentsapi_image}:${tag}" >> "$GITHUB_ENV"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -96,7 +102,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push application images
-        run: docker compose build --push apiservice debtorapp
+        run: docker compose build --push apiservice debtorapp paymentsapi
 
       - name: Update chart image values
         env:
@@ -104,6 +110,8 @@ jobs:
           APISERVICE_IMAGE_TAG: ${{ steps.images.outputs.apiservice_tag }}
           DEBTORAPP_IMAGE_NAME: ${{ steps.images.outputs.debtorapp_name }}
           DEBTORAPP_IMAGE_TAG: ${{ steps.images.outputs.debtorapp_tag }}
+          PAYMENTSAPI_IMAGE_NAME: ${{ steps.images.outputs.paymentsapi_name }}
+          PAYMENTSAPI_IMAGE_TAG: ${{ steps.images.outputs.paymentsapi_tag }}
         run: |
           python3 - <<'PY'
           import os
@@ -122,6 +130,10 @@ jobs:
                   os.environ["DEBTORAPP_IMAGE_NAME"],
                   os.environ["DEBTORAPP_IMAGE_TAG"],
               ),
+              "paymentsapi": (
+                  os.environ["PAYMENTSAPI_IMAGE_NAME"],
+                  os.environ["PAYMENTSAPI_IMAGE_TAG"],
+              ),
           }
 
           for name, (repository, tag) in images.items():
@@ -134,6 +146,14 @@ jobs:
               )
               if replacements != 1:
                   raise SystemExit(f"Expected exactly one {name} image block in app/values.yaml")
+
+          values, replacements = re.subn(
+              r"(?m)^payments:\n  enabled: (?:false|true)$",
+              "payments:\n  enabled: true",
+              values,
+          )
+          if replacements != 1:
+              raise SystemExit("Expected payments.enabled to be set exactly once in app/values.yaml")
 
           values_path.write_text(values)
           PY
@@ -154,6 +174,6 @@ jobs:
           commit-message: "chore(deploy): update application images"
           title: "chore(deploy): update application images"
           body: |
-            Updates the API and DebtorApp images to the versions built from `${{ github.sha }}`.
+            Updates all application images to the versions built from `${{ github.sha }}` and enables the Payments API.
 
             Merge this PR to let Argo CD synchronize the chart.

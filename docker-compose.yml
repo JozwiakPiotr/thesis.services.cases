@@ -117,10 +117,12 @@ services:
 
   paymentsapi:
     profiles: ["payments"]
-    image: piotrmaciejjozwiak/paymentsapi:0.0.1
+    image: "${PAYMENTSAPI_IMAGE:-piotrmaciejjozwiak/paymentsapi:0.0.1}"
     build:
       context: ./src
       dockerfile: PaymentsApp.ApiService/Dockerfile
+      labels:
+        org.opencontainers.image.source: https://github.com/JozwiakPiotr/thesis.services.cases
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080

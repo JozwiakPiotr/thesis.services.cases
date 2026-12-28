@@ -13,16 +13,40 @@ public sealed class FinancialAccount
         decimal principalOriginal,
         decimal interestAccrued,
         decimal additionalCosts,
+        decimal interestRate,
+        InterestType interestType,
         DateOnly handoverDate,
         DateTimeOffset createdAt)
     {
+        if (!Enum.IsDefined(interestType))
+        {
+            throw new ArgumentOutOfRangeException(nameof(interestType));
+        }
+
+        if (interestRate < 0 || interestRate > 1000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(interestRate));
+        }
+
+        if ((interestType == InterestType.None) != (interestRate == 0))
+        {
+            throw new ArgumentException(
+                "A non-zero annual rate is required for interest-bearing accounts, and must be zero for accounts with no interest.",
+                nameof(interestRate));
+        }
+
         AccountId = accountId;
         CaseId = caseId;
         Currency = currency;
         PrincipalOriginal = principalOriginal;
         InterestAccrued = interestAccrued;
         AdditionalCosts = additionalCosts;
+        InterestRate = interestRate;
+        InterestType = interestType;
         HandoverDate = handoverDate;
+        InterestLastCalculatedAt = new DateTimeOffset(
+            handoverDate.ToDateTime(TimeOnly.MinValue),
+            TimeSpan.Zero);
         CreatedAt = createdAt;
     }
 
@@ -35,8 +59,46 @@ public sealed class FinancialAccount
     public decimal InterestPaid { get; private set; }
     public decimal AdditionalCosts { get; private set; }
     public decimal AdditionalCostsPaid { get; private set; }
+    public decimal InterestRate { get; private set; }
+    public InterestType InterestType { get; private set; }
+    public DateTimeOffset InterestLastCalculatedAt { get; private set; }
+    public decimal InterestAccrualRemainder { get; private set; }
     public DateOnly HandoverDate { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public decimal AccrueInterest(DateTimeOffset calculatedAt)
+    {
+        if (InterestType == InterestType.None || calculatedAt <= InterestLastCalculatedAt)
+        {
+            return 0;
+        }
+
+        var principalRemaining = PrincipalOriginal - PrincipalPaid;
+        if (principalRemaining <= 0)
+        {
+            InterestAccrualRemainder = 0;
+            InterestLastCalculatedAt = calculatedAt;
+            return 0;
+        }
+
+        var elapsedDays =
+            (calculatedAt - InterestLastCalculatedAt).Ticks / (decimal)TimeSpan.TicksPerDay;
+        var unroundedInterest = principalRemaining
+            * InterestRate
+            * elapsedDays
+            / (100m * 365m)
+            + InterestAccrualRemainder;
+        var interestToAccrue = decimal.Round(
+            unroundedInterest,
+            2,
+            MidpointRounding.AwayFromZero);
+
+        InterestAccrued += interestToAccrue;
+        InterestAccrualRemainder = unroundedInterest - interestToAccrue;
+        InterestLastCalculatedAt = calculatedAt;
+
+        return interestToAccrue;
+    }
 
     public void ApplyPayment(
         decimal totalAmount,
@@ -72,6 +134,8 @@ public sealed class FinancialAccount
         decimal principalOriginal,
         decimal interestAccrued,
         decimal additionalCosts,
+        decimal interestRate,
+        InterestType interestType,
         DateOnly handoverDate,
         DateTimeOffset createdAt) =>
         new(
@@ -81,6 +145,8 @@ public sealed class FinancialAccount
             principalOriginal,
             interestAccrued,
             additionalCosts,
+            interestRate,
+            interestType,
             handoverDate,
             createdAt);
 }

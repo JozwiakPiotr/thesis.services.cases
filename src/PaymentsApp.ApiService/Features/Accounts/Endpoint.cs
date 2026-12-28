@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using PaymentsApp.ApiService.Domain;
@@ -18,6 +19,12 @@ public static class Endpoint
                     TimeProvider timeProvider,
                     CancellationToken cancellationToken) =>
                 {
+                    if ((request.InterestType == InterestType.None)
+                        != (request.InterestRate == 0))
+                    {
+                        return TypedResults.BadRequest();
+                    }
+
                     if (await dbContext.Accounts.AnyAsync(
                             account => account.CaseId == request.CaseId,
                             cancellationToken))
@@ -31,6 +38,8 @@ public static class Endpoint
                         request.PrincipalOriginal,
                         request.InterestAccrued,
                         request.AdditionalCosts,
+                        request.InterestRate,
+                        request.InterestType,
                         request.HandoverDate,
                         timeProvider.GetUtcNow());
 
@@ -41,6 +50,8 @@ public static class Endpoint
                         account.AccountId,
                         account.CaseId,
                         account.Currency,
+                        account.InterestType,
+                        account.InterestRate,
                         account.CreatedAt);
 
                     return TypedResults.Created(
@@ -81,6 +92,8 @@ public static class Endpoint
                     return TypedResults.Ok(new AccountBalanceResponse(
                         account.CaseId,
                         account.Currency,
+                        account.InterestType,
+                        account.InterestRate,
                         new PrincipalBalance(
                             account.PrincipalOriginal,
                             account.PrincipalPaid,
@@ -117,6 +130,14 @@ public sealed record CreateAccountRequest
     [Range(0, double.MaxValue)]
     public decimal AdditionalCosts { get; init; }
 
+    /// <summary>Interest classification used to select the applicable annual rate.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<InterestType>))]
+    public InterestType InterestType { get; init; } = InterestType.None;
+
+    /// <summary>Annual interest rate as a percentage; zero for accounts with no interest.</summary>
+    [Range(typeof(decimal), "0", "1000")]
+    public decimal InterestRate { get; init; }
+
     [Required]
     public DateOnly HandoverDate { get; init; }
 }
@@ -126,12 +147,16 @@ public sealed record AccountResponse(
     Guid AccountId,
     Guid CaseId,
     string Currency,
+    InterestType InterestType,
+    decimal InterestRate,
     DateTimeOffset CreatedAt);
 
 /// <summary>Current financial balance of a debt case.</summary>
 public sealed record AccountBalanceResponse(
     Guid CaseId,
     string Currency,
+    InterestType InterestType,
+    decimal InterestRate,
     PrincipalBalance Principal,
     InterestBalance Interest,
     decimal CostsRemaining,
