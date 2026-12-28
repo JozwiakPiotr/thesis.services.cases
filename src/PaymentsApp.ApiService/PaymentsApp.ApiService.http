@@ -1,5 +1,6 @@
 @PaymentsApp_HostAddress = http://localhost:5589
 @Keycloak_HostAddress = http://localhost:8080
+@paymentId = paste-payment-id-here
 
 ### Get a token from Keycloak (copy the access_token into @accessToken)
 POST {{Keycloak_HostAddress}}/realms/cases/protocol/openid-connect/token
@@ -26,5 +27,38 @@ Authorization: Bearer {{accessToken}}
 
 ### Get account balance
 GET {{PaymentsApp_HostAddress}}/api/accounts/00000000-0000-0000-0000-000000000001/balance
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Record a manual payment with explicit bucket allocations
+POST {{PaymentsApp_HostAddress}}/api/accounts/00000000-0000-0000-0000-000000000001/payments
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "externalId": "receipt-2026-001",
+  "paymentDate": "2026-12-01T10:30:00+01:00",
+  "totalAmount": 300.00,
+  "principalAllocation": 250.00,
+  "interestAllocation": 40.00,
+  "additionalCostsAllocation": 10.00
+}
+
+### Record a payment using an existing external ID (409 Conflict)
+POST {{PaymentsApp_HostAddress}}/api/accounts/00000000-0000-0000-0000-000000000001/payments
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "externalId": "receipt-2026-001",
+  "paymentDate": "2026-12-01T10:30:00+01:00",
+  "totalAmount": 300.00,
+  "principalAllocation": 250.00,
+  "interestAllocation": 40.00,
+  "additionalCostsAllocation": 10.00
+}
+
+### Get a recorded payment using the paymentId returned by the create request
+GET {{PaymentsApp_HostAddress}}/api/accounts/00000000-0000-0000-0000-000000000001/payments/{{paymentId}}
 Accept: application/json
 Authorization: Bearer {{accessToken}}

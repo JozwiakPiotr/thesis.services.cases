@@ -118,7 +118,9 @@
                 @foreach (var item in cases)
                 {
                     <tr>
-                        <td>@item.CaseNumber</td>
+                        <td>
+                            <a href="/cases/@Uri.EscapeDataString(item.CaseNumber)">@item.CaseNumber</a>
+                        </td>
                         <td>@item.Status</td>
                         <td>@item.SystemEntryDate</td>
                         <td>@NegotiatorName(item.NegotiatorId)</td>
