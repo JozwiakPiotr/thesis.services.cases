@@ -126,16 +126,16 @@ Wdrożenie zakłada użycie standardowego SCC `restricted`/`restricted-v2` w nam
 
 ## Monitoring
 
-Na klastrze OpenShift włączono User Workload Monitoring przez `cluster-monitoring-config` (`enableUserWorkload: true`). API udostępnia metryki OpenTelemetry/Prometheus pod `/metrics`; endpoint jest dostępny przez wewnętrzny Service, bez publicznego Route. Chart Helm tworzy `ServiceMonitor`, który odpytuje API co 30 sekund.
+Na klastrze OpenShift włączono User Workload Monitoring przez `cluster-monitoring-config` (`enableUserWorkload: true`). Cases API i wdrożone Payments API udostępniają metryki OpenTelemetry/Prometheus pod `/metrics`; endpointy są dostępne przez wewnętrzne Service, bez publicznych Route. Chart Helm tworzy `ServiceMonitor` dla obu API, odpytujący je co 30 sekund.
 
 Po wdrożeniu nowego obrazu API i synchronizacji chartu przez Argo CD sprawdź:
 
 ```bash
 oc get pods -n openshift-user-workload-monitoring
-oc get servicemonitor apiservice -n cases
+oc get servicemonitor apiservice,paymentsapi -n cases
 ```
 
-W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace="cases",service="apiservice"}` — wartość `1` oznacza, że Prometheus zbiera metryki API.
+W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace="cases",service="apiservice"}` oraz (po wdrożeniu płatności) `up{namespace="cases",service="paymentsapi"}` — wartość `1` oznacza, że Prometheus zbiera metryki API.
 
 ## Przypisywanie negocjatorów
 
