@@ -11,6 +11,7 @@ images:
 
 payments:
   enabled: true
+  apiBaseAddress: http://paymentsapi
   database:
     clusterName: pg-cases
     name: payments
@@ -31,6 +32,10 @@ keycloak:
   # In the Keycloak namespace it must carry the operator.keycloak.org/kind label.
   adminClientSecretName: "cases-api-admin-credentials"
   adminClientSecretKey: "client-secret"
+  autoCloseClientId: "cases-api-auto-close"
+  # Provision this secret with the same value in the Keycloak and application namespaces.
+  autoCloseClientSecretName: "cases-api-auto-close-credentials"
+  autoCloseClientSecretKey: "client-secret"
   # Must name an existing realm role composite granting query-groups, query-users, and view-users.
   adminClientServiceAccountRoles:
     - cases-api-negotiator-reader
@@ -42,3 +47,5 @@ ConnectionStrings:
 tls:
   crt:
   key:
+autoCloseCases:
+  intervalMinutes: 5

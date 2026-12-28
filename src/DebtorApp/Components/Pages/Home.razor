@@ -14,6 +14,9 @@
 
 @if (isManager)
 {
+<div class="mb-3">
+    <a class="btn btn-outline-primary" href="/payments/import">Import payments from Excel</a>
+</div>
 <section class="card mb-4">
     <h2>Add case</h2>
     <EditForm Model="form" OnValidSubmit="CreateCaseAsync">

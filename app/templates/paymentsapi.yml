@@ -40,6 +40,8 @@ spec:
               value: https://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
             - name: Keycloak__Audience
               value: api
+            - name: Keycloak__BalanceReaderClientId
+              value: {{ .Values.keycloak.autoCloseClientId | quote }}
             - name: Keycloak__BackchannelBaseAddress
               value: https://{{ .Values.urls.keycloak }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT

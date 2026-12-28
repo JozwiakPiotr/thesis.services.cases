@@ -37,9 +37,9 @@
   - widok: `/cases/search`
 - [x] dodawanie spraw do wydzwonienia
   - nie dzwonimy na sprawy gdzie była deklaracja spłaty i nie została złamana
-- [ ] automatyczne zamykanie sprawy
-  - jeśli spłaci się kwotę i odsetki
-  - albo jeśli zakończy się okres od momentu przyjęcia sprawy (30 dni)
+- [x] automatyczne zamykanie sprawy
+  - gdy pozostały kapitał i odsetki wynoszą zero (koszty dodatkowe nie blokują zamknięcia)
+  - albo po 30 dniach od rozpoczęcia obsługi sprawy
 - [ ] emulator dialera
   - status agenta (gotowy do rozmowy/niedostępny)
   - podczas rozmowy widzimy szczegóły sprawy dla której dzwonimy
@@ -79,6 +79,24 @@ Menadżer może zaimportować sprawy na stronie `/cases/import` w aplikacji. Pli
 | `ApartmentNumber` | nie | numer lokalu, maks. 50 znaków |
 
 Przykładowy wiersz danych: `d867b81b-762c-4a59-9abd-90dcc404d11b | Ada Example | 0012345678 | EXT-001 | DOC-001 | 2026-01-02 | 2026-02-02 | PL | Warsaw | 00-001 | Main Street | 10 |` (kolumny w kolejności z tabeli; ostatnia wartość jest pusta). Wymagane wartości tekstowe należy wprowadzić jako tekst komórki, a nie formułę. Import przyjmuje pliki do 5 MiB i maksymalnie 500 wierszy spraw. Błędne wiersze są pokazane z numerem wiersza i opisem walidacji; poprawne wiersze są zapisane atomowo w jednej transakcji.
+
+## Import wpłat z Excela
+
+Manager może zaimportować wpłaty na stronie `/payments/import` albo przez endpoint `POST /api/payments/import` w Payments API. Plik `.xlsx` musi zawierać wyłącznie arkusz `Payments` z nagłówkami (każdy dokładnie raz; kolejność może być dowolna):
+
+| Nagłówek | Wymagany | Oczekiwana wartość |
+| --- | --- | --- |
+| `CaseId` | tak | tekst będący identyfikatorem GUID sprawy z istniejącym kontem finansowym |
+| `ExternalId` | tak | tekstowy identyfikator płatności, maks. 128 znaków |
+| `PaymentDate` | tak | data Excela albo tekst ISO 8601 |
+| `TotalAmount` | tak | dodatnia wartość liczbowa, maks. 2 miejsca dziesiętne |
+| `PrincipalAllocation` | tak | nieujemna wartość liczbowa, maks. 2 miejsca dziesiętne |
+| `InterestAllocation` | tak | nieujemna wartość liczbowa, maks. 2 miejsca dziesiętne |
+| `AdditionalCostsAllocation` | tak | nieujemna wartość liczbowa, maks. 2 miejsca dziesiętne |
+
+Przykładowy wiersz: `d867b81b-762c-4a59-9abd-90dcc404d11b | receipt-2026-001 | 2026-12-01 | 300.00 | 250.00 | 40.00 | 10.00`. Identyfikatory należy zapisać jako tekst, datę można podać jako komórkę daty Excela lub tekst ISO 8601, a kwoty jako wartości liczbowe. Alokacje muszą sumować się do kwoty całkowitej, nie przekraczać pozostałych sald konta, a data nie może być przyszła. Plik może mieć maksymalnie 5 MiB i 500 wierszy płatności.
+
+Każdy wiersz jest rozliczany niezależnie i otrzymuje wynik `Imported`, `Duplicate` albo `Failed`; nieudane wiersze nie są raportowane jako zaimportowane. Idempotencja jest wymuszana dla pary konto + `ExternalId`, także przez unikalny indeks bazy danych. Ponowne przesłanie tego samego identyfikatora dla danego konta zwraca jawny wynik duplikatu, bez ponownego zwiększenia salda.
 
 # NICE TO HAVE
 - adcs-issuer
@@ -160,6 +178,12 @@ Operatorowe pole `serviceAccountRoles` przyjmuje role realm lub role danego klie
 Jeśli trzeba dokończyć bootstrap przez GUI: w realm `master` utwórz poufnego klienta OIDC o ID zgodnym z `client-id` w Secret `keycloak-admin`, włącz service accounts i ustaw jego sekret zgodny z `client-secret` w tym Secrecie. Nadaj temu service account uprawnienia wymagane przez zainstalowaną wersję Admin API do zarządzania klientami; nie dawaj globalnej roli `admin`, jeśli da się zastosować węższe uprawnienia. Następnie w realm `cases` utwórz wspomnianą composite i przypisz do niej trzy role `realm-management`; Operator przypisze ją service account `cases-api-admin`.
 
 Klient Keycloak `debtorapp` musi mieć mapper członkostwa grup w access tokenie: `oidc-group-membership-mapper`, claim `groups`, `access.token.claim=true`, `full.path=false`. Bez tego API nie rozpozna grupy `managers` i ukryje formularz dodawania spraw oraz przypisania. Lokalny realm import konfiguruje ten mapper automatycznie; na istniejącym realmie OpenShift dodaj go do klienta `debtorapp` i zaloguj się ponownie, aby wydać token z claimem.
+
+## Automatyczne zamykanie spraw
+
+Cases API sprawdza sprawy cyklicznie (domyślnie co 5 minut). Aktywna sprawa zamyka się po 30 dniach od `ActivatedAt` niezależnie od dostępności Payments API. Wcześniejsze zamknięcie następuje, gdy pozostały kapitał **i** odsetki wynoszą zero; pozostałe koszty nie są warunkiem. Zapisane `ClosedAt` i `ClosureReason` wskazują czas i przyczynę (`ActivationPeriodElapsed` albo `PaidPrincipalAndInterest`). Błędy odczytu salda są logowane, a saldo jest ponawiane przy kolejnym przebiegu.
+
+Chart tworzy klient OIDC `cases-api-auto-close` jako service account. Przed instalacją utwórz Secret `cases-api-auto-close-credentials` z kluczem `client-secret` i tą samą wartością w namespace `cases` oraz namespace Keycloak (`platform-auth` domyślnie); sekret w namespace Keycloak musi mieć etykietę `operator.keycloak.org/kind: KeycloakOIDCClient`. Nie umieszczaj sekretu w repozytorium ani `values.yaml`. Tożsamość jest ograniczona w Payments API do endpointu salda; tworzenie kont i zapisy wpłat wymagają grupy managerów. Payments API może pozostać niedostępne — reguła 30 dni działa niezależnie, a odczyty salda zostaną ponowione.
 
 Wartości Helm wskazują `keycloak.adminApiBaseAddress` na Admin API dostępny z poda API, ustawiają realm, ID klienta i interwał synchronizacji. API montuje wyłącznie `ca.crt` z sekretu `debtorapp-tls` (wystawionego przez ten sam `platform-ca-issuer`) i używa go jako zaufanego CA dla połączeń HTTPS do Admin API. Walidacja nazwy hosta i łańcucha certyfikatu pozostaje włączona; nie zastępuj jej akceptowaniem dowolnych certyfikatów.
 
