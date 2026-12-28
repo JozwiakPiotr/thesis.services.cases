@@ -38,6 +38,12 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ClosureReason")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -59,6 +65,7 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                         .HasColumnType("date");
 
                     b.Property<int>("LifecycleStatus")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<string>("NegotiatorId")
@@ -71,6 +78,8 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NegotiatorId");
+
+                    b.HasIndex("LifecycleStatus", "ActivatedAt");
 
                     b.ToTable("debt_cases", (string)null);
                 });
