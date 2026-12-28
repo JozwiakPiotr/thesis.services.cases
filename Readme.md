@@ -34,7 +34,7 @@
 - [ ] import wpłat przez excel
 - [x] wyszukiwanie spraw
   - filtry: przypisane do mnie (negocjator), identyfikator, aktywna
-  - widok: `/cases/search`
+  - widok: `/` (filtry nad listą spraw)
 - [x] dodawanie spraw do wydzwonienia
   - nie dzwonimy na sprawy gdzie była deklaracja spłaty i nie została złamana
 - [x] automatyczne zamykanie sprawy

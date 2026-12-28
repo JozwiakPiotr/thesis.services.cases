@@ -126,6 +126,31 @@ else
         <button class="btn btn-outline-secondary" @onclick="LoadCasesAsync" disabled="@isLoading">Refresh</button>
     </div>
 
+    <form class="row g-3 align-items-end mb-4"
+          @onsubmit="SearchCasesAsync"
+          @onsubmit:preventDefault="true">
+        <div class="col-md-5">
+            <label class="form-label" for="caseNumber">Case identifier</label>
+            <input id="caseNumber" class="form-control" @bind="caseNumber" />
+        </div>
+        <div class="col-md-3">
+            <div class="form-check">
+                <input id="assignedToMe" class="form-check-input" type="checkbox"
+                       @bind="assignedToMe" disabled="@(!isManager)" />
+                <label class="form-check-label" for="assignedToMe">Assigned to me</label>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="form-check">
+                <input id="activeOnly" class="form-check-input" type="checkbox" @bind="activeOnly" />
+                <label class="form-check-label" for="activeOnly">Active cases</label>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit" disabled="@isLoading">Search</button>
+        </div>
+    </form>
+
     @if (isLoading)
     {
         <p class="text-muted">Loading cases...</p>
@@ -219,6 +244,9 @@ else
     private bool isActivating;
     private bool isManager;
     private bool isAddCaseFormOpen;
+    private string caseNumber = string.Empty;
+    private bool assignedToMe;
+    private bool activeOnly;
     private string? message;
     private string messageClass = "alert-info";
 
@@ -240,6 +268,7 @@ else
             if (response.StatusCode == HttpStatusCode.Forbidden)
             {
                 isManager = false;
+                assignedToMe = true;
                 message = "Your account is not recognized as a manager. Check the Keycloak managers group and sign in again.";
                 messageClass = "alert-warning";
                 return;
@@ -409,8 +438,28 @@ else
         try
         {
             var client = HttpClientFactory.CreateClient("CasesApi");
+            var query = new List<string>
+            {
+                $"page={currentPage}",
+                "pageSize=10"
+            };
+            if (!string.IsNullOrWhiteSpace(caseNumber))
+            {
+                query.Add($"caseNumber={Uri.EscapeDataString(caseNumber.Trim())}");
+            }
+
+            if (assignedToMe)
+            {
+                query.Add("assignedToMe=true");
+            }
+
+            if (activeOnly)
+            {
+                query.Add("activeOnly=true");
+            }
+
             var result = await client.GetFromJsonAsync<CasePage>(
-                $"api/cases?page={currentPage}&pageSize=10");
+                $"api/cases?{string.Join("&", query)}");
 
             cases.Clear();
             if (result is not null)
@@ -434,6 +483,13 @@ else
         {
             isLoading = false;
         }
+    }
+
+    private async Task SearchCasesAsync()
+    {
+        currentPage = 1;
+        message = null;
+        await LoadCasesAsync();
     }
 
     private string NegotiatorName(string? keycloakUserId) =>
