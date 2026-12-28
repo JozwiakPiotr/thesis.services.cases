@@ -49,3 +49,5 @@ tls:
   key:
 autoCloseCases:
   intervalMinutes: 5
+commission:
+  ratePercent: 10

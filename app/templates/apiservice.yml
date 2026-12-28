@@ -88,6 +88,7 @@ data:
   Keycloak__PaymentsReader__CaCertificatePath: /var/run/keycloak-ca/ca.crt
   PaymentsApi__BaseAddress: {{ .Values.payments.apiBaseAddress | quote }}
   AutoCloseCases__IntervalMinutes: {{ .Values.autoCloseCases.intervalMinutes | quote }}
+  Commission__RatePercent: {{ .Values.commission.ratePercent | quote }}
 ---
 
 apiVersion: v1
