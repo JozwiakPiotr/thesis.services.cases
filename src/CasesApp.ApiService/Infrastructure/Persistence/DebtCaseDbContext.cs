@@ -11,6 +11,7 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
     public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
     public DbSet<Negotiator> Negotiators => Set<Negotiator>();
     public DbSet<DialerCall> DialerCalls => Set<DialerCall>();
+    public DbSet<DialerQueueEntry> DialerQueueEntries => Set<DialerQueueEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -100,6 +101,25 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
             .HasForeignKey(item => item.NegotiatorId)
             .OnDelete(DeleteBehavior.Restrict);
         call.HasOne(item => item.DebtCase)
+            .WithMany()
+            .HasForeignKey(item => item.DebtCaseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        var queueEntry = modelBuilder.Entity<DialerQueueEntry>();
+        queueEntry.ToTable("dialer_queue_entries");
+        queueEntry.HasKey(item => item.Id);
+        queueEntry.Property(item => item.Id).ValueGeneratedNever();
+        queueEntry.Property(item => item.NegotiatorId)
+            .HasMaxLength(200)
+            .IsRequired();
+        queueEntry.Property(item => item.AddedAt).IsRequired();
+        queueEntry.HasIndex(item => new { item.NegotiatorId, item.DebtCaseId })
+            .IsUnique();
+        queueEntry.HasOne<Negotiator>()
+            .WithMany()
+            .HasForeignKey(item => item.NegotiatorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        queueEntry.HasOne(item => item.DebtCase)
             .WithMany()
             .HasForeignKey(item => item.DebtCaseId)
             .OnDelete(DeleteBehavior.Restrict);

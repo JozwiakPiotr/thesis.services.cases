@@ -14,6 +14,16 @@ public interface IDialerService
         string caseNumber,
         CancellationToken cancellationToken);
 
+    Task<DialerCommandResult> AddToQueueAsync(
+        string negotiatorId,
+        string caseNumber,
+        CancellationToken cancellationToken);
+
+    Task<DialerCommandResult> RemoveFromQueueAsync(
+        string negotiatorId,
+        string caseNumber,
+        CancellationToken cancellationToken);
+
     Task<DialerCommandResult> EndCallAsync(
         string negotiatorId,
         Guid callId,
@@ -37,4 +47,5 @@ public enum DialerCommandStatus
 public sealed record DialerCommandResult(
     DialerCommandStatus Status,
     Guid? CallId = null,
-    string? Message = null);
+    string? Message = null,
+    DateTimeOffset? QueuedAt = null);
