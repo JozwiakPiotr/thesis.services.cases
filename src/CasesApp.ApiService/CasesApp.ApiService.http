@@ -9,6 +9,7 @@ client_id=api&username=demo&password=demo&grant_type=password
 
 ###
 @accessToken = paste-token-here
+@caseNumber = CASE-00000000000000000000000000000000
 
 GET {{ApiService_HostAddress}}/
 Accept: application/json
@@ -84,6 +85,24 @@ Accept: application/json
 Authorization: Bearer {{accessToken}}
 
 ###
+POST {{ApiService_HostAddress}}/api/dialer/queue
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "caseNumber": "{{caseNumber}}"
+}
+
+###
+GET {{ApiService_HostAddress}}/api/dialer/queue/{{caseNumber}}
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+DELETE {{ApiService_HostAddress}}/api/dialer/queue/{{caseNumber}}
+Authorization: Bearer {{accessToken}}
+
+###
 PUT {{ApiService_HostAddress}}/api/dialer/availability
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -93,7 +112,6 @@ Authorization: Bearer {{accessToken}}
 }
 
 ###
-@caseNumber = CASE-00000000000000000000000000000000
 POST {{ApiService_HostAddress}}/api/dialer/calls
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}

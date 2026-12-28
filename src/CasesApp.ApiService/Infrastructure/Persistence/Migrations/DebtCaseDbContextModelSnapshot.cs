@@ -164,6 +164,32 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CasesApp.ApiService.Features.Dialer.Domain.DialerQueueEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DebtCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NegotiatorId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DebtCaseId");
+
+                    b.HasIndex("NegotiatorId", "DebtCaseId")
+                        .IsUnique();
+
+                    b.ToTable("dialer_queue_entries", (string)null);
+                });
+
             modelBuilder.Entity("CasesApp.ApiService.Domain.DebtCase", b =>
                 {
                     b.HasOne("CasesApp.ApiService.Domain.Negotiator", null)
@@ -255,6 +281,23 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("CasesApp.ApiService.Features.Dialer.Domain.DialerCall", b =>
+                {
+                    b.HasOne("CasesApp.ApiService.Domain.DebtCase", "DebtCase")
+                        .WithMany()
+                        .HasForeignKey("DebtCaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CasesApp.ApiService.Domain.Negotiator", null)
+                        .WithMany()
+                        .HasForeignKey("NegotiatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DebtCase");
+                });
+
+            modelBuilder.Entity("CasesApp.ApiService.Features.Dialer.Domain.DialerQueueEntry", b =>
                 {
                     b.HasOne("CasesApp.ApiService.Domain.DebtCase", "DebtCase")
                         .WithMany()
