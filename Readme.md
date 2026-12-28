@@ -25,7 +25,7 @@
 - [ ] payments
   - [x] ręczne dodawanie wpłat (w szczegółach sprawy; jawny podział na kapitał, odsetki i koszty)
   - [ ] cykliczne naliczanie odsetek
-- [ ] rozpoczęcie obsługi sprawy
+- [x] rozpoczęcie obsługi sprawy
 - [x] wyświetlanie szczegółów sprawy
   - kwota ile, spłacono, zostało do zapłaty
   - odsetki ile, spłacono, zostało do zapłaty
@@ -120,6 +120,10 @@ W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace
 Cases API synchronizuje grupę `negotiators` z realm `cases` do lokalnej tabeli co 5 minut. Użytkowników identyfikuje niezmienny Keycloak user ID (`sub`), a odebranie członkostwa dezaktywuje lokalny rekord bez usuwania historii przypisań. Managerzy widzą wszystkie sprawy i mogą je przypisywać; negocjatorzy widzą tylko aktywne sprawy przypisane do ich `sub`. API wymaga claimu `groups` w tokenie użytkownika z wartościami grupy (`managers` i `negotiators`, także w formie ścieżki `/managers`).
 
 Lista spraw obsługuje filtrowanie po identyfikatorze (bez uwzględniania wielkości liter), aktywnym statusie i przypisaniu do aktualnego użytkownika. Filtr przypisania korzysta wyłącznie z `sub` w uwierzytelnionym tokenie; negocjatorzy pozostają ograniczeni do własnych spraw niezależnie od parametrów żądania.
+
+## Rozpoczęcie obsługi sprawy
+
+Manager może rozpocząć obsługę sprawy ze statusem `Draft` bezpośrednio z listy spraw w DebtorApp. Powoduje to przejście do statusu `Active`; przycisk nie jest pokazywany dla pozostałych statusów. Endpoint wymaga członkostwa w grupie `managers`, zwraca `204` po powodzeniu, `404` dla nieistniejącej sprawy i `409` gdy sprawa nie jest już w stanie `Draft`.
 
 Chart tworzy `KeycloakOIDCClient/cases-api-admin` w namespace Operatora (domyślnie `platform-auth`). Keycloak musi mieć włączone `client-admin-api:v2`. Przed reconciliacją Operator wymaga w tym samym namespace Secret `keycloak-admin` z kluczami `client-id` i `client-secret`; klient OIDC o tym ID musi istnieć w realm `master` i mieć uprawnienia administracyjne potrzebne Operatorowi. Ten bootstrap wykonuje administrator Keycloak.
 
