@@ -55,6 +55,15 @@ Authorization: Bearer {{accessToken}}
 }
 
 ###
+POST {{ApiService_HostAddress}}/api/cases/commands/activate
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "caseNumber": "CASE-00000000000000000000000000000000"
+}
+
+###
 GET {{ApiService_HostAddress}}/api/cases
 Accept: application/json
 Authorization: Bearer {{accessToken}}

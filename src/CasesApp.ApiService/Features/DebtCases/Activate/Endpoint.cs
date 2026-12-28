@@ -40,13 +40,19 @@ public static class Endpoint
                 })
             .WithName("ActivateCase")
             .WithSummary("Activates a debt case")
+            .WithDescription("Only managers can start handling a draft debt case.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status404NotFound)
-            .Produces<string>(StatusCodes.Status409Conflict);
+            .Produces<string>(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .RequireAuthorization("Managers");
     }
 }
 
+/// <summary>Payload identifying the draft debt case to activate.</summary>
 public sealed record Request
 {
+    /// <summary>The case number of the debt case to activate.</summary>
     public required string CaseNumber { get; init; }
 }
