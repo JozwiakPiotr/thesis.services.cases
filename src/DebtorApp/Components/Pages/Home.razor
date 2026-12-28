@@ -110,6 +110,7 @@
                     @if (isManager)
                     {
                         <th>Assignment</th>
+                        <th>Case management</th>
                     }
                 </tr>
             </thead>
@@ -137,6 +138,16 @@
                                     Assign
                                 </button>
                             </td>
+                            <td>
+                                @if (item.Status == "Draft")
+                                {
+                                    <button class="btn btn-sm btn-outline-success"
+                                            @onclick="() => ActivateCaseAsync(item)"
+                                            disabled="@isActivating">
+                                        Start handling
+                                    </button>
+                                }
+                            </td>
                         }
                     </tr>
                 }
@@ -161,6 +172,7 @@
     private int totalItems;
     private bool isLoading = true;
     private bool isSubmitting;
+    private bool isActivating;
     private bool isManager;
     private string? message;
     private string messageClass = "alert-info";
@@ -294,6 +306,47 @@
         }
     }
 
+    private async Task ActivateCaseAsync(CaseListItem item)
+    {
+        isActivating = true;
+        message = null;
+
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CasesApi");
+            using var response = await client.PostAsJsonAsync(
+                "api/cases/commands/activate",
+                new ActivateCaseRequest(item.CaseNumber));
+
+            if (response.StatusCode == HttpStatusCode.NoContent)
+            {
+                message = "Case handling started successfully.";
+                messageClass = "alert-success";
+                await LoadCasesAsync();
+                return;
+            }
+
+            message = response.StatusCode switch
+            {
+                HttpStatusCode.NotFound => "The case could not be found.",
+                HttpStatusCode.Conflict => "Only draft cases can start handling.",
+                HttpStatusCode.Unauthorized => "Your session is not authorized to start case handling. Sign in again.",
+                HttpStatusCode.Forbidden => "Only managers can start case handling.",
+                _ => $"Could not start case handling ({(int)response.StatusCode})."
+            };
+            messageClass = "alert-danger";
+        }
+        catch (HttpRequestException)
+        {
+            message = "Could not start case handling.";
+            messageClass = "alert-danger";
+        }
+        finally
+        {
+            isActivating = false;
+        }
+    }
+
     private async Task LoadCasesAsync()
     {
         isLoading = true;
@@ -411,6 +464,8 @@
         string DisplayName);
 
     private sealed record AssignNegotiatorRequest(string KeycloakUserId);
+
+    private sealed record ActivateCaseRequest(string CaseNumber);
 
     private sealed class CaseListItem
     {
