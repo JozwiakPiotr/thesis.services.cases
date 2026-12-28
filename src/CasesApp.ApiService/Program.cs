@@ -1,4 +1,5 @@
 using CasesApp.ApiService.Features.DebtCases;
+using CasesApp.ApiService.Features.DebtCases.AutoClose;
 using CasesApp.ApiService.Features.DebtCases.Import;
 using CasesApp.ApiService.Features.Dialer;
 using CasesApp.ApiService.Features.Dialer.Services;
@@ -27,6 +28,32 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 builder.Services.AddSingleton<WorkbookReader>();
 builder.Services.AddScoped<ICaseWorkbookImportService, CaseWorkbookImportService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<PaymentsBalanceOptions>(options =>
+{
+    options.BaseAddress = builder.Configuration["PaymentsApi:BaseAddress"] ?? string.Empty;
+    options.KeycloakBackchannelBaseAddress =
+        builder.Configuration["Keycloak:BackchannelBaseAddress"] ?? string.Empty;
+    options.KeycloakRealm = builder.Configuration["Keycloak:PaymentsReader:Realm"] ?? "cases";
+    options.ClientId = builder.Configuration["Keycloak:PaymentsReader:ClientId"] ?? string.Empty;
+    options.ClientSecret = builder.Configuration["Keycloak:PaymentsReader:ClientSecret"] ?? string.Empty;
+});
+var paymentsReaderCaPath =
+    builder.Configuration["Keycloak:PaymentsReader:CaCertificatePath"]
+    ?? builder.Configuration["Keycloak:Admin:CaCertificatePath"];
+builder.Services.AddHttpClient<IPaymentBalanceClient, PaymentsBalanceClient>()
+    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        !string.IsNullOrWhiteSpace(paymentsReaderCaPath) && File.Exists(paymentsReaderCaPath)
+            ? new KeycloakAdminHttpMessageHandler(paymentsReaderCaPath)
+            : new HttpClientHandler());
+builder.Services.Configure<AutoCloseCasesOptions>(
+    builder.Configuration.GetSection("AutoCloseCases"));
+builder.Services.AddOptions<AutoCloseCasesOptions>()
+    .Validate(options => options.IntervalMinutes > 0,
+        "AutoCloseCases:IntervalMinutes must be greater than zero.")
+    .ValidateOnStart();
+builder.Services.AddScoped<AutoCloseCasesService>();
+builder.Services.AddHostedService<AutoCloseCasesWorker>();
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

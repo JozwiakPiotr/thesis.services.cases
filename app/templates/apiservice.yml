@@ -39,6 +39,11 @@ spec:
               secretKeyRef:
                 name: {{ .Values.keycloak.adminClientSecretName | quote }}
                 key: {{ .Values.keycloak.adminClientSecretKey | quote }}
+          - name: Keycloak__PaymentsReader__ClientSecret
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.keycloak.autoCloseClientSecretName | quote }}
+                key: {{ .Values.keycloak.autoCloseClientSecretKey | quote }}
         volumeMounts:
           - name: keycloak-ca
             mountPath: /var/run/keycloak-ca
@@ -78,6 +83,11 @@ data:
   Keycloak__Admin__ClientId: {{ .Values.keycloak.adminClientId | required "Keycloak confidential client ID missing" | quote }}
   Keycloak__Admin__NegotiatorsGroup: {{ .Values.keycloak.negotiatorsGroup | quote }}
   Keycloak__Admin__Sync__IntervalMinutes: {{ .Values.keycloak.syncIntervalMinutes | quote }}
+  Keycloak__PaymentsReader__ClientId: {{ .Values.keycloak.autoCloseClientId | quote }}
+  Keycloak__PaymentsReader__Realm: {{ .Values.keycloak.realm | quote }}
+  Keycloak__PaymentsReader__CaCertificatePath: /var/run/keycloak-ca/ca.crt
+  PaymentsApi__BaseAddress: {{ .Values.payments.apiBaseAddress | quote }}
+  AutoCloseCases__IntervalMinutes: {{ .Values.autoCloseCases.intervalMinutes | quote }}
 ---
 
 apiVersion: v1

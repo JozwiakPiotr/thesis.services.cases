@@ -1,0 +1,18 @@
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: {{ .Values.keycloak.autoCloseClientId }}
+  namespace: {{ .Values.keycloak.namespace }}
+spec:
+  keycloakCRName: {{ .Values.keycloak.operatorResourceName }}
+  realm: {{ .Values.keycloak.realm }}
+  client:
+    enabled: true
+    displayName: "Cases API automatic closure balance reader"
+    loginFlows:
+      - SERVICE_ACCOUNT
+    auth:
+      method: client-secret
+      secretRef:
+        name: {{ .Values.keycloak.autoCloseClientSecretName }}
+        key: {{ .Values.keycloak.autoCloseClientSecretKey }}

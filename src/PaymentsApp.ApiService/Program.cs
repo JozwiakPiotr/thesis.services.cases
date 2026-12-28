@@ -12,6 +12,9 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
+var apiAudience = builder.Configuration["Keycloak:Audience"] ?? "api";
+var balanceReaderClientId =
+    builder.Configuration["Keycloak:BalanceReaderClientId"] ?? "cases-api-auto-close";
 
 builder.AddServiceDefaults();
 builder.Services.AddOpenTelemetry()
@@ -35,7 +38,24 @@ builder.Services
 
         options.Authority = authority;
         options.MetadataAddress = metadataAddress;
-        options.Audience = builder.Configuration["Keycloak:Audience"] ?? "api";
+        options.TokenValidationParameters.ValidateAudience = false;
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                var hasApiAudience = context.Principal?
+                    .FindAll("aud")
+                    .Any(claim => string.Equals(claim.Value, apiAudience, StringComparison.Ordinal)) == true;
+                var isBalanceReader = context.Principal?
+                    .HasClaim("azp", balanceReaderClientId) == true;
+                if (!hasApiAudience && !isBalanceReader)
+                {
+                    context.Fail("The token must target the Payments API or its balance-reader client.");
+                }
+
+                return Task.CompletedTask;
+            }
+        };
         options.RequireHttpsMetadata = false;
 
         var backchannel = new HttpClient(
@@ -64,6 +84,13 @@ builder.Services.AddAuthorization(options =>
                     claim.Value.Trim('/').Split('/').LastOrDefault(),
                     "managers",
                     StringComparison.OrdinalIgnoreCase))));
+    options.AddPolicy(
+        "BalanceReaders",
+        policy => policy
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context =>
+                context.User.FindAll("aud").Any(claim => claim.Value == apiAudience)
+                || context.User.HasClaim("azp", balanceReaderClientId)));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();

@@ -37,9 +37,9 @@
   - widok: `/cases/search`
 - [ ] dodawanie spraw do wydzwonienia
   - nie dzwonimy na sprawy gdzie była deklaracja spłaty i nie została złamana
-- [ ] automatyczne zamykanie sprawy
-  - jeśli spłaci się kwotę i odsetki
-  - albo jeśli zakończy się okres od momentu przyjęcia sprawy (30 dni)
+- [x] automatyczne zamykanie sprawy
+  - gdy pozostały kapitał i odsetki wynoszą zero (koszty dodatkowe nie blokują zamknięcia)
+  - albo po 30 dniach od rozpoczęcia obsługi sprawy
 - [ ] emulator dialera
   - status agenta (gotowy do rozmowy/niedostępny)
   - podczas rozmowy widzimy szczegóły sprawy dla której dzwonimy
@@ -156,6 +156,12 @@ Operatorowe pole `serviceAccountRoles` przyjmuje role realm lub role danego klie
 Jeśli trzeba dokończyć bootstrap przez GUI: w realm `master` utwórz poufnego klienta OIDC o ID zgodnym z `client-id` w Secret `keycloak-admin`, włącz service accounts i ustaw jego sekret zgodny z `client-secret` w tym Secrecie. Nadaj temu service account uprawnienia wymagane przez zainstalowaną wersję Admin API do zarządzania klientami; nie dawaj globalnej roli `admin`, jeśli da się zastosować węższe uprawnienia. Następnie w realm `cases` utwórz wspomnianą composite i przypisz do niej trzy role `realm-management`; Operator przypisze ją service account `cases-api-admin`.
 
 Klient Keycloak `debtorapp` musi mieć mapper członkostwa grup w access tokenie: `oidc-group-membership-mapper`, claim `groups`, `access.token.claim=true`, `full.path=false`. Bez tego API nie rozpozna grupy `managers` i ukryje formularz dodawania spraw oraz przypisania. Lokalny realm import konfiguruje ten mapper automatycznie; na istniejącym realmie OpenShift dodaj go do klienta `debtorapp` i zaloguj się ponownie, aby wydać token z claimem.
+
+## Automatyczne zamykanie spraw
+
+Cases API sprawdza sprawy cyklicznie (domyślnie co 5 minut). Aktywna sprawa zamyka się po 30 dniach od `ActivatedAt` niezależnie od dostępności Payments API. Wcześniejsze zamknięcie następuje, gdy pozostały kapitał **i** odsetki wynoszą zero; pozostałe koszty nie są warunkiem. Zapisane `ClosedAt` i `ClosureReason` wskazują czas i przyczynę (`ActivationPeriodElapsed` albo `PaidPrincipalAndInterest`). Błędy odczytu salda są logowane, a saldo jest ponawiane przy kolejnym przebiegu.
+
+Chart tworzy klient OIDC `cases-api-auto-close` jako service account. Przed instalacją utwórz Secret `cases-api-auto-close-credentials` z kluczem `client-secret` i tą samą wartością w namespace `cases` oraz namespace Keycloak (`platform-auth` domyślnie); sekret w namespace Keycloak musi mieć etykietę `operator.keycloak.org/kind: KeycloakOIDCClient`. Nie umieszczaj sekretu w repozytorium ani `values.yaml`. Tożsamość jest ograniczona w Payments API do endpointu salda; tworzenie kont i zapisy wpłat wymagają grupy managerów. Payments API może pozostać niedostępne — reguła 30 dni działa niezależnie, a odczyty salda zostaną ponowione.
 
 Wartości Helm wskazują `keycloak.adminApiBaseAddress` na Admin API dostępny z poda API, ustawiają realm, ID klienta i interwał synchronizacji. API montuje wyłącznie `ca.crt` z sekretu `debtorapp-tls` (wystawionego przez ten sam `platform-ca-issuer`) i używa go jako zaufanego CA dla połączeń HTTPS do Admin API. Walidacja nazwy hosta i łańcucha certyfikatu pozostaje włączona; nie zastępuj jej akceptowaniem dowolnych certyfikatów.
 
