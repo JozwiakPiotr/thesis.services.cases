@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CasesApp.ApiService.Features.DebtCases.Import;
 
@@ -10,7 +11,7 @@ public static class Endpoint
                 "/api/cases/import",
                 async Task<Results<Ok<CaseImportResponse>, BadRequest<CaseImportResponse>>> (
                     IFormFile file,
-                    ICaseWorkbookImportService importer,
+                    [FromServices] ICaseWorkbookImportService importer,
                     CancellationToken cancellationToken) =>
                 {
                     if (file.Length == 0)
