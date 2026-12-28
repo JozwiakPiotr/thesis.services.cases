@@ -32,8 +32,9 @@
   - razem do zapłaty zostało
 - [ ] import spraw przez excel
 - [ ] import wpłat przez excel
-- [ ] wyszukiwanie spraw
+- [x] wyszukiwanie spraw
   - filtry: przypisane do mnie (negocjator), identyfikator, aktywna
+  - widok: `/cases/search`
 - [ ] dodawanie spraw do wydzwonienia
   - nie dzwonimy na sprawy gdzie była deklaracja spłaty i nie została złamana
 - [ ] automatyczne zamykanie sprawy
@@ -117,6 +118,8 @@ W konsoli OpenShift przejdź do **Observe → Metrics** i sprawdź `up{namespace
 ## Przypisywanie negocjatorów
 
 Cases API synchronizuje grupę `negotiators` z realm `cases` do lokalnej tabeli co 5 minut. Użytkowników identyfikuje niezmienny Keycloak user ID (`sub`), a odebranie członkostwa dezaktywuje lokalny rekord bez usuwania historii przypisań. Managerzy widzą wszystkie sprawy i mogą je przypisywać; negocjatorzy widzą tylko aktywne sprawy przypisane do ich `sub`. API wymaga claimu `groups` w tokenie użytkownika z wartościami grupy (`managers` i `negotiators`, także w formie ścieżki `/managers`).
+
+Lista spraw obsługuje filtrowanie po identyfikatorze (bez uwzględniania wielkości liter), aktywnym statusie i przypisaniu do aktualnego użytkownika. Filtr przypisania korzysta wyłącznie z `sub` w uwierzytelnionym tokenie; negocjatorzy pozostają ograniczeni do własnych spraw niezależnie od parametrów żądania.
 
 ## Rozpoczęcie obsługi sprawy
 
