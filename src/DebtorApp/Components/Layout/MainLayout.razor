@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject NavigationManager Navigation
+@using System.Security.Claims
 
 <div class="app-shell">
     <aside class="sidebar">
@@ -8,9 +9,23 @@
 
         <nav class="primary-nav" aria-label="Main navigation">
             <NavLink class="@PrimaryLinkClass("cases")" href="/" Match="NavLinkMatch.All">Cases</NavLink>
-            <NavLink class="@PrimaryLinkClass("reports")" href="/reports/collection-effectiveness">Reports</NavLink>
+            <AuthorizeView>
+                <Authorized Context="authContext">
+                    @if (IsManager(authContext.User))
+                    {
+                        <NavLink class="@PrimaryLinkClass("reports")" href="/reports/collection-effectiveness">Reports</NavLink>
+                    }
+                </Authorized>
+            </AuthorizeView>
             <NavLink class="@PrimaryLinkClass("dialer")" href="/dialer">Dialer</NavLink>
-            <NavLink class="@PrimaryLinkClass("imports")" href="/cases/import">Imports</NavLink>
+            <AuthorizeView>
+                <Authorized Context="authContext">
+                    @if (IsManager(authContext.User))
+                    {
+                        <NavLink class="@PrimaryLinkClass("imports")" href="/cases/import">Imports</NavLink>
+                    }
+                </Authorized>
+            </AuthorizeView>
         </nav>
     </aside>
 
@@ -24,7 +39,14 @@
                 }
                 else if (CurrentSection == "reports")
                 {
-                    <NavLink class="context-link" href="/reports/collection-effectiveness">Collection effectiveness</NavLink>
+                    <AuthorizeView>
+                        <Authorized Context="authContext">
+                            @if (IsManager(authContext.User))
+                            {
+                                <NavLink class="context-link" href="/reports/collection-effectiveness">Collection effectiveness</NavLink>
+                            }
+                        </Authorized>
+                    </AuthorizeView>
                 }
                 else if (CurrentSection == "dialer")
                 {
@@ -32,8 +54,15 @@
                 }
                 else
                 {
-                    <NavLink class="context-link" href="/cases/import">Import cases</NavLink>
-                    <NavLink class="context-link" href="/payments/import">Import payments</NavLink>
+                    <AuthorizeView>
+                        <Authorized Context="authContext">
+                            @if (IsManager(authContext.User))
+                            {
+                                <NavLink class="context-link" href="/cases/import">Import cases</NavLink>
+                                <NavLink class="context-link" href="/payments/import">Import payments</NavLink>
+                            }
+                        </Authorized>
+                    </AuthorizeView>
                 }
             </nav>
 
@@ -90,6 +119,13 @@
 
     private string PrimaryLinkClass(string section) =>
         CurrentSection == section ? "primary-link active" : "primary-link";
+
+    private static bool IsManager(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true
+        && user.FindAll("groups").Any(claim => string.Equals(
+            claim.Value.Trim('/').Split('/').Last(),
+            "managers",
+            StringComparison.OrdinalIgnoreCase));
 
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs args) =>
         _ = InvokeAsync(StateHasChanged);
