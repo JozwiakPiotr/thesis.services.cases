@@ -15,3 +15,48 @@ Accept: application/json
 Authorization: Bearer {{accessToken}}
 
 ###
+GET {{ApiService_HostAddress}}/api/negotiators
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+POST {{ApiService_HostAddress}}/api/cases
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "creditorId": "00000000-0000-0000-0000-000000000001",
+  "debtor": {
+    "name": "Jan Kowalski",
+    "taxId": "1234567890",
+    "addresses": [
+      {
+        "country": "PL",
+        "city": "Warszawa",
+        "postalCode": "00-001",
+        "street": "Testowa",
+        "buildingNumber": "1"
+      }
+    ]
+  },
+  "externalReferenceNumber": "EXT-001",
+  "documentNumber": "DOC-001",
+  "issueDate": "2026-01-01",
+  "dueDate": "2026-02-01"
+}
+
+###
+PUT {{ApiService_HostAddress}}/api/cases/CASE-00000000000000000000000000000000/negotiator
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "keycloakUserId": "keycloak-user-sub"
+}
+
+###
+GET {{ApiService_HostAddress}}/api/cases
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###

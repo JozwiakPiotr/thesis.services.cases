@@ -5,8 +5,6 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
-    volumes:
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -14,6 +12,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  db-init:
+    image: postgres:18.3
+    entrypoint: ["psql"]
+    command: ["-v", "ON_ERROR_STOP=1", "-f", "/docker-entrypoint-initdb.d/init.sql"]
+    environment:
+      PGPASSWORD: postgres
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: postgres
+    volumes:
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,Z
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.6
@@ -25,10 +38,25 @@ services:
       KC_HOSTNAME_STRICT: "false"
       KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
     volumes:
       - ./docker/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro,Z
     ports:
       - "8080:8080"
+    healthcheck:
+      test:
+        - CMD
+        - /usr/bin/bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          IFS=' ' read -r version status _ <&3 &&
+          [[ "$$status" == 200 ]]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
 
   apiservice:
     image: "${APISERVICE_IMAGE:-piotrmaciejjozwiak/apiservice:0.0.4}"
@@ -40,16 +68,25 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__cases: Host=postgres;Port=5432;Database=cases;Username=postgres;Password=postgres
+      ConnectionStrings__cases: "Host=postgres;Port=5432;Database=cases;Username=postgres;Password=postgres;GSS Encryption Mode=Disable"
       Keycloak__Authority: http://localhost:8080/realms/cases
       Keycloak__Audience: api
       Keycloak__MetadataAddress: http://keycloak:8080/realms/cases/.well-known/openid-configuration
       Keycloak__BackchannelBaseAddress: http://keycloak:8080
+      Keycloak__Admin__SynchronizationEnabled: "true"
+      Keycloak__Admin__BaseAddress: http://keycloak:8080
+      Keycloak__Admin__Realm: cases
+      Keycloak__Admin__ClientId: cases-api-admin
+      Keycloak__Admin__ClientSecret: "Zaq12wsx"
+      Keycloak__Admin__NegotiatorsGroup: negotiators
+      Keycloak__Admin__Sync__IntervalMinutes: "1"
     depends_on:
       postgres:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       keycloak:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "8081:8080"
 
@@ -73,7 +110,7 @@ services:
       apiservice:
         condition: service_started
       keycloak:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "8083:8080"
 
@@ -86,14 +123,16 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__payments: Host=postgres;Port=5432;Database=payments;Username=postgres;Password=postgres
+      ConnectionStrings__payments: "Host=postgres;Port=5432;Database=payments;Username=postgres;Password=postgres;GSS Encryption Mode=Disable"
       Keycloak__Authority: http://localhost:8080/realms/cases
       Keycloak__Audience: api
     depends_on:
       postgres:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       keycloak:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "8082:8080"
 

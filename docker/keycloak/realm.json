@@ -1,6 +1,18 @@
 {
   "realm": "cases",
   "enabled": true,
+  "groups": [
+    {
+      "name": "managers",
+      "path": "/managers",
+      "subGroups": []
+    },
+    {
+      "name": "negotiators",
+      "path": "/negotiators",
+      "subGroups": []
+    }
+  ],
   "clients": [
     {
       "clientId": "api",
@@ -19,6 +31,19 @@
             "included.client.audience": "api",
             "id.token.claim": "false",
             "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
           }
         }
       ]
@@ -55,11 +80,11 @@
           "protocolMapper": "oidc-group-membership-mapper",
           "consentRequired": false,
           "config": {
-            "full.path": "false",
+            "full.path": "true",
             "id.token.claim": "true",
             "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "claim.name": "groups"
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
           }
         }
       ],
@@ -67,6 +92,18 @@
         "post.logout.redirect.uris": "http://localhost:8083/*",
         "pkce.code.challenge.method": "S256"
       }
+    },
+    {
+      "clientId": "cases-api-admin",
+      "name": "Cases API local admin integration",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "Zaq12wsx",
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     }
   ],
   "users": [
@@ -84,6 +121,54 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "manager",
+      "email": "manager@example.com",
+      "firstName": "Local",
+      "lastName": "Manager",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": [
+        "/managers"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Zaq12wsx",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "negotiator",
+      "email": "negotiator@example.com",
+      "firstName": "Local",
+      "lastName": "Negotiator",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": [
+        "/negotiators"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Zaq12wsx",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-cases-api-admin",
+      "enabled": true,
+      "serviceAccountClientId": "cases-api-admin",
+      "clientRoles": {
+        "realm-management": [
+          "query-groups",
+          "query-users",
+          "view-users"
+        ]
+      }
     }
   ]
 }
