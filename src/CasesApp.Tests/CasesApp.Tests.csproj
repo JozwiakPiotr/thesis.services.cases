@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CasesApp.ApiService\CasesApp.ApiService.csproj" />
     <ProjectReference Include="..\CasesApp.AppHost\CasesApp.AppHost.csproj" />
+    <ProjectReference Include="..\PaymentsApp.ApiService\PaymentsApp.ApiService.csproj" />
   </ItemGroup>
 
   <ItemGroup>

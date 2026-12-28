@@ -7,6 +7,7 @@ public static class DebtCaseEndpoints
     {
         Create.Endpoint.Map(endpoints);
         List.Endpoint.Map(endpoints);
+        Details.Endpoint.Map(endpoints);
         AssignNegotiator.Endpoint.Map(endpoints);
         Activate.Endpoint.Map(endpoints);
 

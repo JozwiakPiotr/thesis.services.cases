@@ -60,3 +60,8 @@ Accept: application/json
 Authorization: Bearer {{accessToken}}
 
 ###
+GET {{ApiService_HostAddress}}/api/cases/CASE-00000000000000000000000000000000
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###

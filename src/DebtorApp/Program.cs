@@ -65,6 +65,12 @@ builder.Services.AddHttpClient("CasesApi", client =>
         ?? throw new InvalidOperationException("CasesApi:BaseAddress configuration is required.");
     client.BaseAddress = new Uri(baseAddress);
 }).AddHttpMessageHandler<KeycloakAccessTokenHandler>();
+builder.Services.AddHttpClient("PaymentsApi", client =>
+{
+    var baseAddress = builder.Configuration["PaymentsApi:BaseAddress"]
+        ?? throw new InvalidOperationException("PaymentsApi:BaseAddress configuration is required.");
+    client.BaseAddress = new Uri(baseAddress);
+}).AddHttpMessageHandler<KeycloakAccessTokenHandler>();
 
 var app = builder.Build();
 
