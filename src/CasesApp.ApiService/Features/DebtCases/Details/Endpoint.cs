@@ -59,6 +59,8 @@ public static class Endpoint
                         debtCase.LifecycleStatus.ToString(),
                         debtCase.OperationalStatus.ToString(),
                         debtCase.ActivatedAt,
+                        debtCase.ClosedAt,
+                        debtCase.ClosureReason?.ToString(),
                         debtCase.NegotiatorId,
                         new DebtorDetailResponse(
                             debtCase.Debtor.Type,
@@ -96,6 +98,8 @@ public sealed record DebtCaseDetailResponse(
     string LifecycleStatus,
     string OperationalStatus,
     DateTimeOffset? ActivatedAt,
+    DateTimeOffset? ClosedAt,
+    string? ClosureReason,
     string? NegotiatorId,
     DebtorDetailResponse Debtor);
 

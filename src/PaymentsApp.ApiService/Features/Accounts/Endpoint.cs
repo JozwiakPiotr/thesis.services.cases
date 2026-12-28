@@ -62,7 +62,8 @@ public static class Endpoint
             .WithSummary("Creates a financial account")
             .Produces<AccountResponse>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status409Conflict);
+            .Produces(StatusCodes.Status409Conflict)
+            .RequireAuthorization("Managers");
 
         endpoints.MapGet(
                 "/api/accounts/{caseId:guid}/balance",
@@ -108,7 +109,8 @@ public static class Endpoint
             .WithName("GetAccountBalance")
             .WithSummary("Gets account balance")
             .Produces<AccountBalanceResponse>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status404NotFound);
+            .Produces(StatusCodes.Status404NotFound)
+            .RequireAuthorization("BalanceReaders");
     }
 }
 

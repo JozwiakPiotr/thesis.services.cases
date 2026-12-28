@@ -26,10 +26,14 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
         entity.Property(debtCase => debtCase.DocumentNumber).IsRequired();
         entity.Property(debtCase => debtCase.LifecycleStatus)
             .HasConversion<int>()
+            .IsConcurrencyToken()
             .IsRequired();
         entity.Property(debtCase => debtCase.OperationalStatus)
             .HasConversion<int>()
             .IsRequired();
+        entity.Property(debtCase => debtCase.ClosureReason)
+            .HasConversion<int?>();
+        entity.HasIndex(debtCase => new { debtCase.LifecycleStatus, debtCase.ActivatedAt });
         entity.Property(debtCase => debtCase.NegotiatorId)
             .HasMaxLength(200);
         entity.HasOne<Negotiator>()

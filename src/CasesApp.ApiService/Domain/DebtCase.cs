@@ -39,6 +39,8 @@ public sealed class DebtCase
     public DebtCaseLifecycleStatus LifecycleStatus { get; private set; }
     public DebtCaseOperationalStatus OperationalStatus { get; private set; }
     public DateTimeOffset? ActivatedAt { get; private set; }
+    public DateTimeOffset? ClosedAt { get; private set; }
+    public DebtCaseClosureReason? ClosureReason { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public string? NegotiatorId { get; private set; }
     public Debtor Debtor { get; private set; } = null!;
@@ -71,6 +73,30 @@ public sealed class DebtCase
 
         LifecycleStatus = DebtCaseLifecycleStatus.Active;
         ActivatedAt = activatedAt;
+    }
+
+    public bool Close(DebtCaseClosureReason reason, DateTimeOffset closedAt)
+    {
+        if (LifecycleStatus == DebtCaseLifecycleStatus.Closed)
+        {
+            return false;
+        }
+
+        if (LifecycleStatus != DebtCaseLifecycleStatus.Active)
+        {
+            throw new InvalidOperationException(
+                $"A case in status '{LifecycleStatus}' cannot be closed automatically.");
+        }
+
+        if (!Enum.IsDefined(reason))
+        {
+            throw new ArgumentOutOfRangeException(nameof(reason));
+        }
+
+        LifecycleStatus = DebtCaseLifecycleStatus.Closed;
+        ClosedAt = closedAt;
+        ClosureReason = reason;
+        return true;
     }
 
     public void AssignNegotiator(string negotiatorId)
