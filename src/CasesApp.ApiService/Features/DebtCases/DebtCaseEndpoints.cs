@@ -6,6 +6,7 @@ public static class DebtCaseEndpoints
         this IEndpointRouteBuilder endpoints)
     {
         Create.Endpoint.Map(endpoints);
+        Import.Endpoint.Map(endpoints);
         List.Endpoint.Map(endpoints);
         Details.Endpoint.Map(endpoints);
         AssignNegotiator.Endpoint.Map(endpoints);

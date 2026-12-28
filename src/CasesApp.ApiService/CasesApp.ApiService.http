@@ -74,3 +74,8 @@ Accept: application/json
 Authorization: Bearer {{accessToken}}
 
 ###
+GET {{ApiService_HostAddress}}/api/cases?assignedToMe=true&caseNumber=CASE-0001&activeOnly=true&page=1&pageSize=10
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
