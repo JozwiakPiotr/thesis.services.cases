@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using PaymentsApp.ApiService.Domain;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
@@ -13,7 +14,8 @@ public interface IPaymentWorkbookImportService
 internal sealed class PaymentWorkbookImportService(
     PaymentsDbContext dbContext,
     WorkbookReader workbookReader,
-    TimeProvider timeProvider) : IPaymentWorkbookImportService
+    TimeProvider timeProvider,
+    ILogger<PaymentWorkbookImportService> logger) : IPaymentWorkbookImportService
 {
     public const long MaximumWorkbookBytes = 5 * 1024 * 1024;
 
@@ -181,6 +183,10 @@ internal sealed class PaymentWorkbookImportService(
             and not OutOfMemoryException
             and not StackOverflowException)
         {
+            logger.LogError(
+                exception,
+                "Failed to persist payment from workbook row {RowNumber}.",
+                rowNumber);
             dbContext.ChangeTracker.Clear();
             return Failed(rowNumber, "The payment could not be confirmed; retrying with the same ExternalId is safe.");
         }

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Xml;
 using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
 
 namespace PaymentsApp.ApiService.Features.PaymentImport;
 
@@ -90,7 +92,7 @@ internal sealed class WorkbookReader
         {
             return WorkbookReadResult.Invalid(exception.Message);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (IsWorkbookDataException(exception))
         {
             return WorkbookReadResult.Invalid("The uploaded file is not a readable .xlsx workbook.");
         }
@@ -142,6 +144,17 @@ internal sealed class WorkbookReader
             }
         }
     }
+
+    private static bool IsWorkbookDataException(Exception exception) =>
+        exception is InvalidDataException
+            or IOException
+            or ArgumentException
+            or FormatException
+            or OverflowException
+            or NotSupportedException
+            or InvalidOperationException
+            or XmlException
+            or OpenXmlPackageException;
 
     private static ParsedPaymentRow ParseRow(
         IXLRow row,

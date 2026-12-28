@@ -31,7 +31,7 @@
   - odsetki ile, spłacono, zostało do zapłaty
   - razem do zapłaty zostało
 - [x] import spraw przez excel
-- [x] import wpłat przez excel
+- [ ] import wpłat przez excel
 - [x] wyszukiwanie spraw
   - filtry: przypisane do mnie (negocjator), identyfikator, aktywna
   - widok: `/cases/search`

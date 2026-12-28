@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using PaymentsApp.ApiService.Domain;
 using PaymentsApp.ApiService.Features.PaymentImport;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
@@ -98,6 +99,43 @@ public sealed class PaymentWorkbookImportTests
         });
     }
 
+    [Test]
+    public async Task Import_PersistenceFailureIsLoggedAndCanBeSafelyRetried()
+    {
+        await using var fixture = await ImportFixture.CreateAsync();
+        using var workbook = CreateWorkbook();
+        using var stream = Save(workbook);
+
+        await fixture.DbContext.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TRIGGER reject_payment_insert
+            BEFORE INSERT ON manual_payments
+            BEGIN
+                SELECT RAISE(FAIL, 'test persistence failure');
+            END;
+            """);
+
+        var failed = await fixture.Service.ImportAsync(stream, CancellationToken.None);
+        var balanceAfterFailure = await fixture.DbContext.Accounts
+            .AsNoTracking()
+            .Select(account => account.PrincipalPaid)
+            .SingleAsync();
+
+        await fixture.DbContext.Database.ExecuteSqlRawAsync(
+            "DROP TRIGGER reject_payment_insert;");
+        var retry = await fixture.Service.ImportAsync(stream, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failed.Response.Rows[0].Status, Is.EqualTo("Failed"));
+            Assert.That(failed.Response.Rows[0].Errors[0], Does.Contain("retrying"));
+            Assert.That(balanceAfterFailure, Is.Zero);
+            Assert.That(retry.Response.Rows[0].Status, Is.EqualTo("Imported"));
+            Assert.That(fixture.Logger.Entries, Has.Some.Matches<LogEntry>(
+                entry => entry.Level == LogLevel.Error && entry.Exception is not null));
+        });
+    }
+
     private static XLWorkbook CreateWorkbook()
     {
         var workbook = new XLWorkbook();
@@ -148,14 +186,17 @@ public sealed class PaymentWorkbookImportTests
         {
             this.connection = connection;
             DbContext = dbContext;
+            Logger = new CapturingLogger<PaymentWorkbookImportService>();
             Service = new PaymentWorkbookImportService(
                 dbContext,
                 new WorkbookReader(),
-                new FixedTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero)));
+                new FixedTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero)),
+                Logger);
         }
 
         public PaymentsDbContext DbContext { get; }
         public PaymentWorkbookImportService Service { get; }
+        public CapturingLogger<PaymentWorkbookImportService> Logger { get; }
 
         public static async Task<ImportFixture> CreateAsync()
         {
@@ -191,5 +232,25 @@ public sealed class PaymentWorkbookImportTests
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<LogEntry> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Entries.Add(new LogEntry(logLevel, formatter(state, exception), exception));
+        }
     }
 }
