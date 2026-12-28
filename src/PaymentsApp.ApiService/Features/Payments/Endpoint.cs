@@ -11,6 +11,40 @@ public static class Endpoint
 {
     public static void Map(IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet(
+                "/api/accounts/{caseId:guid}/payments",
+                async Task<Results<Ok<IReadOnlyList<PaymentResponse>>, NotFound>> (
+                    Guid caseId,
+                    PaymentsDbContext dbContext,
+                    CancellationToken cancellationToken) =>
+                {
+                    var accountId = await dbContext.Accounts
+                        .AsNoTracking()
+                        .Where(item => item.CaseId == caseId)
+                        .Select(item => (Guid?)item.AccountId)
+                        .SingleOrDefaultAsync(cancellationToken);
+
+                    if (accountId is null)
+                    {
+                        return TypedResults.NotFound();
+                    }
+
+                    var recordedPayments = await dbContext.Payments
+                        .AsNoTracking()
+                        .Where(item => item.AccountId == accountId)
+                        .OrderByDescending(item => item.PaymentDate)
+                        .ThenByDescending(item => item.RecordedAt)
+                        .ToListAsync(cancellationToken);
+
+                    return TypedResults.Ok<IReadOnlyList<PaymentResponse>>(
+                        recordedPayments.Select(ToResponse).ToArray());
+                })
+            .WithName("GetAccountPayments")
+            .WithSummary("Gets recorded payments for an account")
+            .Produces<IReadOnlyList<PaymentResponse>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .RequireAuthorization("Managers");
+
         endpoints.MapPost(
                 "/api/accounts/{caseId:guid}/payments",
                 async Task<Results<Created<PaymentResponse>, NotFound, BadRequest<string>, Conflict<string>>> (

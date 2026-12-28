@@ -1,58 +1,68 @@
 .app-shell {
     display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-columns: 15.5rem minmax(0, 1fr);
     min-height: 100vh;
 }
 
 .sidebar {
-    background: #172033;
+    background: linear-gradient(180deg, #172033 0%, #202c43 100%);
     color: white;
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: 2.25rem;
+    min-height: 100vh;
     padding: 1.5rem 1rem;
 }
 
 .brand {
     color: white;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     font-weight: 700;
-    padding: .5rem .75rem;
+    letter-spacing: .01em;
+    padding: .65rem .75rem;
     text-decoration: none;
 }
 
 .primary-nav {
     display: grid;
-    gap: .35rem;
+    gap: .45rem;
 }
 
 .primary-link {
-    border-radius: .5rem;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: .65rem;
     color: #cbd5e1;
+    display: flex;
     font-weight: 600;
-    padding: .75rem;
+    min-height: 2.8rem;
+    padding: .7rem .8rem;
     text-decoration: none;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
 
 .primary-link:hover,
 .primary-link.active {
-    background: #2b3850;
+    background: #2c3c57;
+    border-color: #3a4b67;
     color: white;
 }
 
 .content-shell {
+    background: #f5f7fb;
     min-width: 0;
 }
 
 .context-bar {
     align-items: center;
-    background: white;
+    background: rgba(255, 255, 255, .96);
     border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .035);
     display: flex;
     gap: 1rem;
     justify-content: space-between;
-    min-height: 4.5rem;
-    padding: .75rem 2rem;
+    min-height: 4.25rem;
+    padding: .65rem clamp(1rem, 3vw, 2.5rem);
 }
 
 .context-nav {
@@ -66,8 +76,9 @@
     border-radius: .4rem;
     color: #475569;
     font-weight: 600;
-    padding: .6rem .75rem;
+    padding: .55rem .75rem;
     text-decoration: none;
+    transition: background-color .15s ease, color .15s ease;
 }
 
 .context-link:hover,
@@ -77,16 +88,15 @@
 }
 
 .user-info {
-    color: #475569;
-    flex: 0 0 auto;
-    font-size: .95rem;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
 }
 
 .page {
     box-sizing: border-box;
     margin: 0 auto;
-    max-width: 1200px;
-    padding: 2rem;
+    max-width: 1380px;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
     width: 100%;
 }
 
@@ -96,8 +106,9 @@
     }
 
     .sidebar {
-        gap: 1rem;
-        padding: .75rem 1rem;
+        gap: .7rem;
+        min-height: auto;
+        padding: .7rem .8rem;
     }
 
     .brand {
@@ -108,6 +119,7 @@
         display: flex;
         gap: .25rem;
         overflow-x: auto;
+        padding-bottom: .15rem;
     }
 
     .primary-link {
@@ -118,6 +130,7 @@
     .context-bar {
         align-items: flex-start;
         flex-direction: column-reverse;
+        gap: .5rem;
         padding: .75rem 1rem;
     }
 

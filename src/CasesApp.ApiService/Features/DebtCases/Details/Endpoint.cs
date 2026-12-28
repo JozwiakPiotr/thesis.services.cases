@@ -11,6 +11,69 @@ public static class Endpoint
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(
+                "/api/cases/{caseNumber}/activities",
+                async Task<Results<Ok<IReadOnlyList<CaseActivityResponse>>, NotFound, ForbidHttpResult>> (
+                    string caseNumber,
+                    ClaimsPrincipal user,
+                    DebtCaseDbContext dbContext,
+                    CancellationToken cancellationToken) =>
+                {
+                    var query = dbContext.DebtCases
+                        .AsNoTracking()
+                        .Where(item => item.CaseNumber == caseNumber);
+
+                    if (!KeycloakGroupClaims.IsMemberOf(user, "managers"))
+                    {
+                        var negotiatorId = KeycloakGroupClaims.GetUserId(user);
+                        if (negotiatorId is null)
+                        {
+                            return TypedResults.Forbid();
+                        }
+
+                        query = query.Where(item =>
+                            item.NegotiatorId == negotiatorId
+                            && dbContext.Negotiators.Any(negotiator =>
+                                negotiator.KeycloakUserId == negotiatorId
+                                && negotiator.IsActive));
+                    }
+
+                    var debtCase = await query
+                        .Select(item => new { item.Id })
+                        .SingleOrDefaultAsync(cancellationToken);
+
+                    if (debtCase is null)
+                    {
+                        return TypedResults.NotFound();
+                    }
+
+                    var calls = await dbContext.DialerCalls
+                        .AsNoTracking()
+                        .Where(item => item.DebtCaseId == debtCase.Id && item.EndedAt != null)
+                        .OrderByDescending(item => item.StartedAt)
+                        .ToListAsync(cancellationToken);
+
+                    var activities = calls.Select(item => new CaseActivityResponse(
+                            item.StartedAt,
+                            item.EndedAt,
+                            item.ContactMade,
+                            item.PaymentPromiseMade,
+                            item.PaymentPromiseDueDate,
+                            item.PaymentPromiseOutcome.HasValue
+                                ? item.PaymentPromiseOutcome.Value.ToString()
+                                : null,
+                            item.Notes))
+                        .ToArray();
+
+                    return TypedResults.Ok<IReadOnlyList<CaseActivityResponse>>(activities);
+                })
+            .WithName("GetCaseActivities")
+            .WithSummary("Gets call notes and outcomes for a case")
+            .Produces<IReadOnlyList<CaseActivityResponse>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status403Forbidden)
+            .RequireAuthorization("CaseReaders");
+
+        endpoints.MapGet(
                 "/api/cases/{caseNumber}",
                 async Task<Results<Ok<DebtCaseDetailResponse>, NotFound, ForbidHttpResult>> (
                     string caseNumber,
@@ -118,3 +181,13 @@ public sealed record DebtorAddressResponse(
     string? Street,
     string BuildingNumber,
     string? ApartmentNumber);
+
+/// <summary>Call outcome and notes recorded for a case.</summary>
+public sealed record CaseActivityResponse(
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    bool? ContactMade,
+    bool? PaymentPromiseMade,
+    DateOnly? PaymentPromiseDueDate,
+    string? PaymentPromiseOutcome,
+    string? Notes);
