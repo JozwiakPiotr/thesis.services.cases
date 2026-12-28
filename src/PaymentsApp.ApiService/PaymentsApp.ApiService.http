@@ -62,3 +62,15 @@ Authorization: Bearer {{accessToken}}
 GET {{PaymentsApp_HostAddress}}/api/accounts/00000000-0000-0000-0000-000000000001/payments/{{paymentId}}
 Accept: application/json
 Authorization: Bearer {{accessToken}}
+
+### Import payments from a Payments worksheet in an .xlsx workbook
+POST {{PaymentsApp_HostAddress}}/api/payments/import
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=PaymentWorkbook
+
+--PaymentWorkbook
+Content-Disposition: form-data; name="file"; filename="payments.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./payments.xlsx
+--PaymentWorkbook--

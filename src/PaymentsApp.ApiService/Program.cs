@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Authorization;
 using PaymentsApp.ApiService.Features.Accounts;
 using PaymentsApp.ApiService.Features.InterestAccrual;
 using PaymentsApp.ApiService.Features.Payments;
+using PaymentsApp.ApiService.Features.PaymentImport;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
 using AccountEndpoints = PaymentsApp.ApiService.Features.Accounts.Endpoint;
 using PaymentEndpoints = PaymentsApp.ApiService.Features.Payments.Endpoint;
+using PaymentImportEndpoints = PaymentsApp.ApiService.Features.PaymentImport.Endpoint;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
@@ -15,8 +17,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddNpgsqlDbContext<PaymentsDbContext>("payments");
 builder.Services.AddProblemDetails();
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    options.MultipartBodyLengthLimit = PaymentWorkbookImportService.MaximumWorkbookBytes + 64 * 1024);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<InterestAccrualService>();
+builder.Services.AddSingleton<WorkbookReader>();
+builder.Services.AddScoped<IPaymentWorkbookImportService, PaymentWorkbookImportService>();
 builder.Services.AddHostedService<InterestAccrualWorker>();
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -168,6 +174,7 @@ if (app.Environment.IsDevelopment())
 app.MapGet("/", () => "Payments API is running.");
 AccountEndpoints.Map(app);
 PaymentEndpoints.Map(app);
+PaymentImportEndpoints.Map(app);
 app.MapDefaultEndpoints();
 
 app.Run();
