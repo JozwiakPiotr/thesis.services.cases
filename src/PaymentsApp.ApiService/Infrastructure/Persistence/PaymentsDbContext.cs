@@ -13,7 +13,15 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
     {
         var entity = modelBuilder.Entity<FinancialAccount>();
 
-        entity.ToTable("financial_accounts");
+        entity.ToTable("financial_accounts", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_financial_accounts_interest_type",
+                "\"InterestType\" IN (0, 1, 2)");
+            table.HasCheckConstraint(
+                "CK_financial_accounts_interest_rate",
+                "\"InterestRate\" >= 0 AND \"InterestRate\" <= 1000");
+        });
         entity.HasKey(account => account.AccountId);
         entity.HasIndex(account => account.CaseId).IsUnique();
         entity.Property(account => account.Currency)
@@ -25,6 +33,12 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
         entity.Property(account => account.InterestPaid).HasPrecision(18, 2);
         entity.Property(account => account.AdditionalCosts).HasPrecision(18, 2);
         entity.Property(account => account.AdditionalCostsPaid).HasPrecision(18, 2);
+        entity.Property(account => account.InterestRate).HasPrecision(9, 6);
+        entity.Property(account => account.InterestType)
+            .HasConversion<int>()
+            .IsRequired();
+        entity.Property(account => account.InterestLastCalculatedAt).IsRequired();
+        entity.Property(account => account.InterestAccrualRemainder).HasPrecision(18, 8);
 
         var payment = modelBuilder.Entity<ManualPayment>();
 

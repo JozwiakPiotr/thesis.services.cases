@@ -53,6 +53,8 @@ public sealed class FinancialAccountPaymentTests
             10m,
             20m,
             30m,
+            0m,
+            InterestType.None,
             new DateOnly(2026, 1, 1),
             DateTimeOffset.UtcNow);
 }
