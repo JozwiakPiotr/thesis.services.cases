@@ -83,36 +83,38 @@ public static class Endpoint
                         return TypedResults.NotFound();
                     }
 
-                    var principalRemaining =
-                        account.PrincipalOriginal - account.PrincipalPaid;
-                    var interestRemaining =
-                        account.InterestAccrued - account.InterestPaid;
-                    var costsRemaining =
-                        account.AdditionalCosts - account.AdditionalCostsPaid;
-
-                    return TypedResults.Ok(new AccountBalanceResponse(
-                        account.CaseId,
-                        account.Currency,
-                        account.InterestType,
-                        account.InterestRate,
-                        new PrincipalBalance(
-                            account.PrincipalOriginal,
-                            account.PrincipalPaid,
-                            principalRemaining),
-                        new InterestBalance(
-                            account.InterestAccrued,
-                            account.InterestPaid,
-                            interestRemaining),
-                        costsRemaining,
-                        principalRemaining + interestRemaining + costsRemaining,
-                        account.PrincipalOriginal + account.InterestAccrued + account.AdditionalCosts,
-                        account.PrincipalPaid + account.InterestPaid + account.AdditionalCostsPaid));
+                    return TypedResults.Ok(ToBalanceResponse(account));
                 })
             .WithName("GetAccountBalance")
             .WithSummary("Gets account balance")
             .Produces<AccountBalanceResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
             .RequireAuthorization("BalanceReaders");
+    }
+
+    internal static AccountBalanceResponse ToBalanceResponse(FinancialAccount account)
+    {
+        var principalRemaining = account.PrincipalOriginal - account.PrincipalPaid;
+        var interestRemaining = account.InterestAccrued - account.InterestPaid;
+        var costsRemaining = account.AdditionalCosts - account.AdditionalCostsPaid;
+
+        return new AccountBalanceResponse(
+            account.CaseId,
+            account.Currency,
+            account.InterestType,
+            account.InterestRate,
+            new PrincipalBalance(
+                account.PrincipalOriginal,
+                account.PrincipalPaid,
+                principalRemaining),
+            new InterestBalance(
+                account.InterestAccrued,
+                account.InterestPaid,
+                interestRemaining),
+            costsRemaining,
+            principalRemaining + interestRemaining + costsRemaining,
+            account.PrincipalOriginal + account.InterestAccrued + account.AdditionalCosts,
+            account.PrincipalPaid + account.InterestPaid + account.AdditionalCostsPaid);
     }
 }
 
@@ -156,6 +158,10 @@ public sealed record AccountResponse(
     DateTimeOffset CreatedAt);
 
 /// <summary>Current financial balance of a debt case.</summary>
+/// <param name="TotalOriginal">
+/// Principal, accrued interest, and additional costs before collected payments.
+/// </param>
+/// <param name="TotalPaid">Collected principal, interest, and additional-cost allocations.</param>
 public sealed record AccountBalanceResponse(
     Guid CaseId,
     string Currency,

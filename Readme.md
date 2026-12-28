@@ -97,7 +97,7 @@ Przykładowy wiersz: `d867b81b-762c-4a59-9abd-90dcc404d11b | receipt-2026-001 | 
 
 Każdy wiersz jest rozliczany niezależnie i otrzymuje wynik `Imported`, `Duplicate` albo `Failed`; nieudane wiersze nie są raportowane jako zaimportowane. Idempotencja jest wymuszana dla pary konto + `ExternalId`, także przez unikalny indeks bazy danych. Ponowne przesłanie tego samego identyfikatora dla danego konta zwraca jawny wynik duplikatu, bez ponownego zwiększenia salda.
 
-Po zamknięciu sprawy system zapisuje jedną fakturę prowizyjną na sprawę, z podstawą, stawką, kwotą i walutą. Jeśli całe saldo konta zostało zebrane, podstawa obejmuje pełną kwotę konta; w przeciwnym razie jest sumą kwot faktycznie zaksięgowanych na koncie. Generowanie ponawia się przy kolejnych cyklach, gdy dane konta w Payments API są chwilowo niedostępne. Stawka `Commission:RatePercent` ma jawny, tymczasowy domyślny poziom 10% i można ją nadpisać konfiguracją aplikacji lub wartością Helm `commission.ratePercent`.
+Po zamknięciu sprawy system zapisuje jedną fakturę prowizyjną na sprawę, z podstawą, stawką, kwotą i walutą. Pełna kwota konta obejmuje kapitał, naliczone odsetki i koszty dodatkowe; suma zebranych wpłat obejmuje faktycznie zaksięgowane alokacje na te trzy pozycje. Jeśli całe saldo konta zostało zebrane, podstawa obejmuje pełną kwotę konta; w przeciwnym razie jest sumą kwot faktycznie zaksięgowanych na koncie. Generowanie ponawia się przy kolejnych cyklach, gdy dane konta w Payments API są chwilowo niedostępne. Stawka `Commission:RatePercent` ma jawny, tymczasowy domyślny poziom 10% i można ją nadpisać konfiguracją aplikacji lub wartością Helm `commission.ratePercent`.
 
 # NICE TO HAVE
 - adcs-issuer
