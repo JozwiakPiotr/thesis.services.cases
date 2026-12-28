@@ -93,6 +93,28 @@ public class DialerDomainTests
             Is.EqualTo(DebtCaseOperationalStatus.PromiseToPayBroken));
     }
 
+    [Test]
+    public void QueueEntryRequiresAnActiveCaseAssignedToTheNegotiator()
+    {
+        var debtCase = CreateActiveCase();
+
+        var queueEntry = DialerQueueEntry.Add(
+            Guid.NewGuid(),
+            "negotiator-1",
+            debtCase,
+            DateTimeOffset.UtcNow);
+
+        Assert.That(queueEntry.DebtCaseId, Is.EqualTo(debtCase.Id));
+        Assert.That(queueEntry.NegotiatorId, Is.EqualTo("negotiator-1"));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            DialerQueueEntry.Add(
+                Guid.NewGuid(),
+                "another-negotiator",
+                debtCase,
+                DateTimeOffset.UtcNow));
+    }
+
     private static Negotiator CreateNegotiator() =>
         Negotiator.CreateOrSynchronize(
             "negotiator-1",
@@ -122,6 +144,7 @@ public class DialerDomainTests
             new DateOnly(2026, 1, 1),
             new DateOnly(2026, 2, 1),
             new Debtor("Test Debtor", "1234567890", []));
+        debtCase.AssignNegotiator("negotiator-1");
         debtCase.Activate(DateTimeOffset.UtcNow);
         return debtCase;
     }

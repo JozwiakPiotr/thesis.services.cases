@@ -131,6 +131,65 @@ else
     }
     else
     {
+        <section class="card mb-4">
+            <h2>Dialing queue</h2>
+            @if (overview.QueuedCases.Count == 0)
+            {
+                <p>No cases are queued for dialing.</p>
+            }
+            else
+            {
+                <ul class="list-group mb-3">
+                    @foreach (var item in overview.QueuedCases)
+                    {
+                        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span>@item.CaseNumber — @item.DebtorName (due @item.DueDate)</span>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-primary btn-sm"
+                                        @onclick="() => StartCallAsync(item.CaseNumber)"
+                                        disabled="@(isSubmitting || overview.Availability != "Ready")">
+                                    Start call
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm"
+                                        @onclick="() => RemoveFromQueueAsync(item.CaseNumber)"
+                                        disabled="@isSubmitting">
+                                    Remove
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @if (QueueCandidates.Count == 0)
+            {
+                <p class="mb-0">No additional eligible cases are available to queue.</p>
+            }
+            else
+            {
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-8">
+                        <label class="form-label" for="queueCaseNumber">Case to add</label>
+                        <select id="queueCaseNumber" class="form-select" @bind="selectedQueueCaseNumber">
+                            @foreach (var item in QueueCandidates)
+                            {
+                                <option value="@item.CaseNumber">
+                                    @item.CaseNumber — @item.DebtorName (due @item.DueDate)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-outline-primary"
+                                @onclick="AddToQueueAsync"
+                                disabled="@(isSubmitting || string.IsNullOrWhiteSpace(selectedQueueCaseNumber))">
+                            Add to queue
+                        </button>
+                    </div>
+                </div>
+            }
+        </section>
+
         <section class="card">
             <h2>Start a simulated call</h2>
             @if (overview.AvailableCases.Count == 0)
@@ -172,6 +231,7 @@ else
     private DialerOverview? overview;
     private EndCallForm endForm = new();
     private string? selectedCaseNumber;
+    private string? selectedQueueCaseNumber;
     private string? message;
     private string messageClass = "alert-info";
     private bool isLoading = true;
@@ -195,6 +255,7 @@ else
             response.EnsureSuccessStatusCode();
             overview = await response.Content.ReadFromJsonAsync<DialerOverview>();
             selectedCaseNumber = overview?.AvailableCases.FirstOrDefault()?.CaseNumber;
+            selectedQueueCaseNumber = QueueCandidates.FirstOrDefault()?.CaseNumber;
             if (overview?.ActiveCall is null)
             {
                 endForm = new EndCallForm();
@@ -226,7 +287,12 @@ else
 
     private async Task StartCallAsync()
     {
-        if (string.IsNullOrWhiteSpace(selectedCaseNumber))
+        await StartCallAsync(selectedCaseNumber);
+    }
+
+    private async Task StartCallAsync(string? caseNumber)
+    {
+        if (string.IsNullOrWhiteSpace(caseNumber))
         {
             return;
         }
@@ -234,8 +300,30 @@ else
         await SendCommandAsync(
             () => HttpClientFactory.CreateClient("CasesApi").PostAsJsonAsync(
                 "api/dialer/calls",
-                new { caseNumber = selectedCaseNumber }),
+                new { caseNumber }),
             "Simulated call started.");
+    }
+
+    private async Task AddToQueueAsync()
+    {
+        if (string.IsNullOrWhiteSpace(selectedQueueCaseNumber))
+        {
+            return;
+        }
+
+        await SendCommandAsync(
+            () => HttpClientFactory.CreateClient("CasesApi").PostAsJsonAsync(
+                "api/dialer/queue",
+                new { caseNumber = selectedQueueCaseNumber }),
+            "Case added to the dialing queue.");
+    }
+
+    private async Task RemoveFromQueueAsync(string caseNumber)
+    {
+        await SendCommandAsync(
+            () => HttpClientFactory.CreateClient("CasesApi").DeleteAsync(
+                $"api/dialer/queue/{Uri.EscapeDataString(caseNumber)}"),
+            "Case removed from the dialing queue.");
     }
 
     private async Task EndCallAsync(Guid callId)
@@ -310,13 +398,21 @@ else
     private sealed record DialerOverview(
         string Availability,
         CallResponse? ActiveCall,
-        IReadOnlyList<AvailableCase> AvailableCases);
+        IReadOnlyList<AvailableCase> AvailableCases,
+        IReadOnlyList<QueuedCase> QueuedCases);
 
     private sealed record AvailableCase(
         string CaseNumber,
         string ExternalReferenceNumber,
         DateOnly DueDate,
         string DebtorName);
+
+    private sealed record QueuedCase(
+        string CaseNumber,
+        string ExternalReferenceNumber,
+        DateOnly DueDate,
+        string DebtorName,
+        DateTimeOffset AddedAt);
 
     private sealed record CallResponse(
         Guid Id,
@@ -347,4 +443,12 @@ else
         string? Street,
         string BuildingNumber,
         string? ApartmentNumber);
+
+    private IReadOnlyList<AvailableCase> QueueCandidates =>
+        overview is { } current
+            ? current.AvailableCases
+                .Where(item => !current.QueuedCases.Any(
+                    queued => queued.CaseNumber == item.CaseNumber))
+                .ToArray()
+            : [];
 }

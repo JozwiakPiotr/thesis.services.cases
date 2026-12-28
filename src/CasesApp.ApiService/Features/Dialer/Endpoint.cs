@@ -55,6 +55,28 @@ public static class Endpoint
                         .OrderBy(item => item.CaseNumber)
                         .ToListAsync(cancellationToken);
 
+                    var queuedCases = await dbContext.DialerQueueEntries
+                        .AsNoTracking()
+                        .Where(item =>
+                            item.NegotiatorId == negotiatorId
+                            && item.DebtCase.NegotiatorId == negotiatorId
+                            && item.DebtCase.LifecycleStatus == DebtCaseLifecycleStatus.Active
+                            && (item.DebtCase.OperationalStatus
+                                    != DebtCaseOperationalStatus.PromiseToPayActive
+                                || dbContext.DialerCalls.Any(call =>
+                                    call.DebtCaseId == item.DebtCaseId
+                                    && call.PaymentPromiseMade == true
+                                    && call.PaymentPromiseOutcome == PaymentPromiseOutcome.Pending
+                                    && call.PaymentPromiseDueDate < currentDate)))
+                        .OrderBy(item => item.AddedAt)
+                        .Select(item => new QueuedCaseResponse(
+                            item.DebtCase.CaseNumber,
+                            item.DebtCase.ExternalReferenceNumber,
+                            item.DebtCase.DueDate,
+                            item.DebtCase.Debtor.Name,
+                            item.AddedAt))
+                        .ToListAsync(cancellationToken);
+
                     var activeCall = await dbContext.DialerCalls
                         .AsNoTracking()
                         .Include(item => item.DebtCase)
@@ -73,7 +95,8 @@ public static class Endpoint
                                 item.ExternalReferenceNumber,
                                 item.DueDate,
                                 item.Debtor.Name))
-                            .ToArray()));
+                            .ToArray(),
+                        queuedCases));
                 })
             .WithName("GetDialerOverview")
             .WithSummary("Gets the negotiator's availability, active call, and assigned cases")
@@ -126,6 +149,142 @@ public static class Endpoint
             .Produces<string>(StatusCodes.Status400BadRequest)
             .Produces<string>(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status403Forbidden)
+            .RequireAuthorization("Negotiators");
+
+        endpoints.MapPost(
+                "/api/dialer/queue",
+                async Task<Results<
+                    Created<QueueCaseResponse>,
+                    NotFound,
+                    ForbidHttpResult,
+                    Conflict<string>,
+                    BadRequest<string>>> (
+                    QueueCaseRequest request,
+                    ClaimsPrincipal user,
+                    IDialerService dialerService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var negotiatorId = KeycloakGroupClaims.GetUserId(user);
+                    if (negotiatorId is null)
+                    {
+                        return TypedResults.Forbid();
+                    }
+
+                    var result = await dialerService.AddToQueueAsync(
+                        negotiatorId,
+                        request.CaseNumber,
+                        cancellationToken);
+                    return result.Status switch
+                    {
+                        DialerCommandStatus.Success => TypedResults.Created(
+                            $"/api/dialer/queue/{Uri.EscapeDataString(request.CaseNumber)}",
+                            new QueueCaseResponse(
+                                request.CaseNumber,
+                                result.QueuedAt!.Value)),
+                        DialerCommandStatus.NotFound => TypedResults.NotFound(),
+                        DialerCommandStatus.Forbidden => TypedResults.Forbid(),
+                        DialerCommandStatus.Conflict => TypedResults.Conflict(result.Message!),
+                        _ => TypedResults.BadRequest(result.Message ?? "Invalid case number.")
+                    };
+                })
+            .WithName("QueueCaseForDialing")
+            .WithSummary("Adds an assigned active case to the authenticated negotiator's dialing queue")
+            .WithDescription("Cases with an unbroken payment promise cannot be queued until the promised payment date has passed.")
+            .Produces<QueueCaseResponse>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<string>(StatusCodes.Status409Conflict)
+            .Produces<string>(StatusCodes.Status400BadRequest)
+            .RequireAuthorization("Negotiators");
+
+        endpoints.MapGet(
+                "/api/dialer/queue/{caseNumber}",
+                async Task<Results<Ok<QueueCaseResponse>, NotFound, ForbidHttpResult>> (
+                    string caseNumber,
+                    ClaimsPrincipal user,
+                    DebtCaseDbContext dbContext,
+                    TimeProvider timeProvider,
+                    CancellationToken cancellationToken) =>
+                {
+                    var negotiatorId = KeycloakGroupClaims.GetUserId(user);
+                    if (negotiatorId is null)
+                    {
+                        return TypedResults.Forbid();
+                    }
+
+                    var isActiveNegotiator = await dbContext.Negotiators
+                        .AnyAsync(
+                            item => item.KeycloakUserId == negotiatorId && item.IsActive,
+                            cancellationToken);
+                    if (!isActiveNegotiator)
+                    {
+                        return TypedResults.Forbid();
+                    }
+
+                    var currentDate = DateOnly.FromDateTime(
+                        timeProvider.GetUtcNow().UtcDateTime);
+                    var queuedCase = await dbContext.DialerQueueEntries
+                        .AsNoTracking()
+                        .Where(
+                            item => item.NegotiatorId == negotiatorId
+                                && item.DebtCase.CaseNumber == caseNumber
+                                && item.DebtCase.NegotiatorId == negotiatorId
+                                && item.DebtCase.LifecycleStatus == DebtCaseLifecycleStatus.Active
+                                && (item.DebtCase.OperationalStatus
+                                        != DebtCaseOperationalStatus.PromiseToPayActive
+                                    || dbContext.DialerCalls.Any(call =>
+                                        call.DebtCaseId == item.DebtCaseId
+                                        && call.PaymentPromiseMade == true
+                                        && call.PaymentPromiseOutcome == PaymentPromiseOutcome.Pending
+                                        && call.PaymentPromiseDueDate < currentDate)))
+                        .Select(item => new QueueCaseResponse(
+                            item.DebtCase.CaseNumber,
+                            item.AddedAt))
+                        .SingleOrDefaultAsync(
+                            cancellationToken);
+                    return queuedCase is null
+                        ? TypedResults.NotFound()
+                        : TypedResults.Ok(queuedCase);
+                })
+            .WithName("GetQueuedCaseForDialing")
+            .WithSummary("Gets a case in the authenticated negotiator's dialing queue")
+            .Produces<QueueCaseResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .RequireAuthorization("Negotiators");
+
+        endpoints.MapDelete(
+                "/api/dialer/queue/{caseNumber}",
+                async Task<Results<NoContent, NotFound, ForbidHttpResult, BadRequest<string>>> (
+                    string caseNumber,
+                    ClaimsPrincipal user,
+                    IDialerService dialerService,
+                    CancellationToken cancellationToken) =>
+                {
+                    var negotiatorId = KeycloakGroupClaims.GetUserId(user);
+                    if (negotiatorId is null)
+                    {
+                        return TypedResults.Forbid();
+                    }
+
+                    var result = await dialerService.RemoveFromQueueAsync(
+                        negotiatorId,
+                        caseNumber,
+                        cancellationToken);
+                    return result.Status switch
+                    {
+                        DialerCommandStatus.Success => TypedResults.NoContent(),
+                        DialerCommandStatus.NotFound => TypedResults.NotFound(),
+                        DialerCommandStatus.Forbidden => TypedResults.Forbid(),
+                        _ => TypedResults.BadRequest(result.Message ?? "Invalid case number.")
+                    };
+                })
+            .WithName("RemoveCaseFromDialingQueue")
+            .WithSummary("Removes an assigned case from the authenticated negotiator's dialing queue")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<string>(StatusCodes.Status400BadRequest)
             .RequireAuthorization("Negotiators");
 
         endpoints.MapPost(
@@ -318,7 +477,8 @@ public static class Endpoint
 public sealed record DialerOverviewResponse(
     string Availability,
     CallResponse? ActiveCall,
-    IReadOnlyList<AvailableCaseResponse> AvailableCases);
+    IReadOnlyList<AvailableCaseResponse> AvailableCases,
+    IReadOnlyList<QueuedCaseResponse> QueuedCases);
 
 /// <summary>Assigned active case available to start a simulated call.</summary>
 public sealed record AvailableCaseResponse(
@@ -326,6 +486,17 @@ public sealed record AvailableCaseResponse(
     string ExternalReferenceNumber,
     DateOnly DueDate,
     string DebtorName);
+
+/// <summary>Active assigned case currently waiting in the negotiator's dialing queue.</summary>
+public sealed record QueuedCaseResponse(
+    string CaseNumber,
+    string ExternalReferenceNumber,
+    DateOnly DueDate,
+    string DebtorName,
+    DateTimeOffset AddedAt);
+
+/// <summary>Case number and queue time of a case added for dialing.</summary>
+public sealed record QueueCaseResponse(string CaseNumber, DateTimeOffset AddedAt);
 
 /// <summary>Details of a simulated call and its linked debt case.</summary>
 public sealed record CallResponse(
@@ -369,6 +540,13 @@ public sealed record AvailabilityRequest
 
 /// <summary>Payload for starting a simulated call.</summary>
 public sealed record StartCallRequest
+{
+    /// <summary>Case number assigned to the authenticated negotiator.</summary>
+    public required string CaseNumber { get; init; }
+}
+
+/// <summary>Payload for adding an assigned active case to the dialing queue.</summary>
+public sealed record QueueCaseRequest
 {
     /// <summary>Case number assigned to the authenticated negotiator.</summary>
     public required string CaseNumber { get; init; }

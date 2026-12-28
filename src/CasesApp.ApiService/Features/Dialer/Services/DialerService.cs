@@ -78,17 +78,7 @@ public sealed class DialerService(
         }
 
         var currentDate = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        DialerCall? pendingPromise = null;
-        if (debtCase.OperationalStatus == DebtCaseOperationalStatus.PromiseToPayActive)
-        {
-            pendingPromise = await dbContext.DialerCalls
-                .Where(item =>
-                    item.DebtCaseId == debtCase.Id
-                    && item.PaymentPromiseMade == true
-                    && item.PaymentPromiseOutcome == PaymentPromiseOutcome.Pending)
-                .OrderByDescending(item => item.EndedAt)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
+        var pendingPromise = await GetPendingPromiseAsync(debtCase, cancellationToken);
 
         if (!debtCase.IsDialerEligible(currentDate, pendingPromise?.PaymentPromiseDueDate))
         {
@@ -99,6 +89,15 @@ public sealed class DialerService(
         {
             pendingPromise.MarkPromiseBroken(currentDate);
             debtCase.MarkPaymentPromiseBroken();
+        }
+
+        var queuedEntry = await dbContext.DialerQueueEntries
+            .SingleOrDefaultAsync(
+                item => item.NegotiatorId == negotiatorId && item.DebtCaseId == debtCase.Id,
+                cancellationToken);
+        if (queuedEntry is not null)
+        {
+            dbContext.DialerQueueEntries.Remove(queuedEntry);
         }
 
         var startedAt = timeProvider.GetUtcNow();
@@ -124,6 +123,94 @@ public sealed class DialerService(
         }
 
         return new DialerCommandResult(DialerCommandStatus.Success, call.Id);
+    }
+
+    public async Task<DialerCommandResult> AddToQueueAsync(
+        string negotiatorId,
+        string caseNumber,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(caseNumber) || caseNumber.Length > 200)
+        {
+            return InvalidRequest("A valid case number is required.");
+        }
+
+        if (await GetActiveNegotiatorAsync(negotiatorId, cancellationToken) is null)
+        {
+            return new DialerCommandResult(DialerCommandStatus.Forbidden);
+        }
+
+        var debtCase = await dbContext.DebtCases
+            .SingleOrDefaultAsync(
+                item => item.CaseNumber == caseNumber
+                    && item.NegotiatorId == negotiatorId
+                    && item.LifecycleStatus == DebtCaseLifecycleStatus.Active,
+                cancellationToken);
+        if (debtCase is null)
+        {
+            return new DialerCommandResult(DialerCommandStatus.NotFound);
+        }
+
+        var currentDate = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var pendingPromise = await GetPendingPromiseAsync(debtCase, cancellationToken);
+        if (!debtCase.IsDialerEligible(currentDate, pendingPromise?.PaymentPromiseDueDate))
+        {
+            return Conflict("A pending payment promise keeps this case unavailable until its due date is missed.");
+        }
+
+        var queuedAt = timeProvider.GetUtcNow();
+        var queueEntry = DialerQueueEntry.Add(
+            Guid.NewGuid(),
+            negotiatorId,
+            debtCase,
+            queuedAt);
+        await dbContext.DialerQueueEntries.AddAsync(queueEntry, cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.GetBaseException() is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation
+            })
+        {
+            return Conflict("This case is already in your dialing queue.");
+        }
+
+        return new DialerCommandResult(
+            DialerCommandStatus.Success,
+            QueuedAt: queuedAt);
+    }
+
+    public async Task<DialerCommandResult> RemoveFromQueueAsync(
+        string negotiatorId,
+        string caseNumber,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(caseNumber) || caseNumber.Length > 200)
+        {
+            return InvalidRequest("A valid case number is required.");
+        }
+
+        if (await GetActiveNegotiatorAsync(negotiatorId, cancellationToken) is null)
+        {
+            return new DialerCommandResult(DialerCommandStatus.Forbidden);
+        }
+
+        var queueEntry = await dbContext.DialerQueueEntries
+            .SingleOrDefaultAsync(
+                item => item.NegotiatorId == negotiatorId
+                    && item.DebtCase.CaseNumber == caseNumber,
+                cancellationToken);
+        if (queueEntry is null)
+        {
+            return new DialerCommandResult(DialerCommandStatus.NotFound);
+        }
+
+        dbContext.DialerQueueEntries.Remove(queueEntry);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new DialerCommandResult(DialerCommandStatus.Success);
     }
 
     public async Task<DialerCommandResult> EndCallAsync(
@@ -208,6 +295,24 @@ public sealed class DialerService(
         dbContext.DialerCalls.AnyAsync(
             item => item.NegotiatorId == negotiatorId && item.EndedAt == null,
             cancellationToken);
+
+    private async Task<DialerCall?> GetPendingPromiseAsync(
+        DebtCase debtCase,
+        CancellationToken cancellationToken)
+    {
+        if (debtCase.OperationalStatus != DebtCaseOperationalStatus.PromiseToPayActive)
+        {
+            return null;
+        }
+
+        return await dbContext.DialerCalls
+            .Where(item =>
+                item.DebtCaseId == debtCase.Id
+                && item.PaymentPromiseMade == true
+                && item.PaymentPromiseOutcome == PaymentPromiseOutcome.Pending)
+            .OrderByDescending(item => item.EndedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 
     private static DialerCommandResult InvalidAvailability() =>
         InvalidRequest("Availability must be Ready or Unavailable.");
