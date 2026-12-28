@@ -102,6 +102,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       CasesApi__BaseAddress: http://apiservice:8080
+      PaymentsApi__BaseAddress: http://paymentsapi:8080
       Keycloak__Authority: http://localhost:8080/realms/cases
       Keycloak__MetadataAddress: http://keycloak:8080/realms/cases/.well-known/openid-configuration
       Keycloak__BackchannelBaseAddress: http://keycloak:8080
@@ -126,6 +127,8 @@ services:
       ConnectionStrings__payments: "Host=postgres;Port=5432;Database=payments;Username=postgres;Password=postgres;GSS Encryption Mode=Disable"
       Keycloak__Authority: http://localhost:8080/realms/cases
       Keycloak__Audience: api
+      Keycloak__MetadataAddress: http://keycloak:8080/realms/cases/.well-known/openid-configuration
+      Keycloak__BackchannelBaseAddress: http://keycloak:8080
     depends_on:
       postgres:
         condition: service_healthy

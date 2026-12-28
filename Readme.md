@@ -23,10 +23,10 @@
   - [x] jeden PR aktualizujący tagi `apiservice` i `debtorapp`
   - [x] konfiguracja sekretu, ochrony `master` i dostępu klastra do obrazu
 - [ ] payments
-  - [ ] ręczne dodawanie wpłat (w szczegółach sprawy)
+  - [x] ręczne dodawanie wpłat (w szczegółach sprawy; jawny podział na kapitał, odsetki i koszty)
   - [ ] cykliczne naliczanie odsetek
 - [ ] rozpoczęcie obsługi sprawy
-- [ ] wyświetlanie szczegółów sprawy
+- [x] wyświetlanie szczegółów sprawy
   - kwota ile, spłacono, zostało do zapłaty
   - odsetki ile, spłacono, zostało do zapłaty
   - razem do zapłaty zostało
@@ -84,6 +84,16 @@ Przed uruchomieniem workflow skonfiguruj:
 4. Ustaw oba pakiety GHCR (`apiservice` i `debtorapp`) jako publiczne, aby OpenShift mógł pobierać obrazy bez poświadczeń. Jeśli mają pozostać prywatne, skonfiguruj w namespace `imagePullSecret`.
 
 Workflow buduje obrazy `CasesApp.ApiService` i `DebtorApp`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
+
+## Płatności lokalnie
+
+Aby lokalnie uruchomić formularz wpłaty i salda w szczegółach sprawy, włącz opcjonalny profil `payments`:
+
+```bash
+docker compose --profile payments up --build
+```
+
+Wpłata wymaga roli managera oraz jawnego podziału kwoty na kapitał, odsetki i koszty. `paymentsapi` nie jest jeszcze publikowany przez CI ani wdrażany przez chart Helm.
 
 ## Bezpieczeństwo kontenerów
 

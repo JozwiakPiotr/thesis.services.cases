@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using PaymentsApp.ApiService.Features.Accounts;
+using PaymentsApp.ApiService.Features.Payments;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
 using AccountEndpoints = PaymentsApp.ApiService.Features.Accounts.Endpoint;
+using PaymentEndpoints = PaymentsApp.ApiService.Features.Payments.Endpoint;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
@@ -48,6 +50,14 @@ builder.Services
     });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(
+        "Managers",
+        policy => policy.RequireAssertion(context =>
+            context.User.FindAll("groups").Any(claim =>
+                string.Equals(
+                    claim.Value.Trim('/').Split('/').LastOrDefault(),
+                    "managers",
+                    StringComparison.OrdinalIgnoreCase))));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -61,6 +71,30 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
     await dbContext.Database.EnsureCreatedAsync();
+    // EnsureCreated does not add tables to a database created by an earlier model version.
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        CREATE TABLE IF NOT EXISTS manual_payments (
+            "PaymentId" uuid NOT NULL PRIMARY KEY,
+            "AccountId" uuid NOT NULL,
+            "ExternalId" character varying(128) NOT NULL,
+            "PaymentDate" timestamp with time zone NOT NULL,
+            "TotalAmount" numeric(18, 2) NOT NULL,
+            "PrincipalAllocation" numeric(18, 2) NOT NULL,
+            "InterestAllocation" numeric(18, 2) NOT NULL,
+            "AdditionalCostsAllocation" numeric(18, 2) NOT NULL,
+            "RecordedAt" timestamp with time zone NOT NULL,
+            CONSTRAINT "FK_manual_payments_financial_accounts_AccountId"
+                FOREIGN KEY ("AccountId")
+                REFERENCES financial_accounts ("AccountId")
+                ON DELETE RESTRICT
+        );
+        """);
+    await dbContext.Database.ExecuteSqlRawAsync(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS ix_manual_payments_account_id_external_id
+            ON manual_payments ("AccountId", "ExternalId");
+        """);
 }
 
 app.UseExceptionHandler();
@@ -74,6 +108,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/", () => "Payments API is running.");
 AccountEndpoints.Map(app);
+PaymentEndpoints.Map(app);
 app.MapDefaultEndpoints();
 
 app.Run();

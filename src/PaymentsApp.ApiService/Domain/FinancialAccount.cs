@@ -38,6 +38,34 @@ public sealed class FinancialAccount
     public DateOnly HandoverDate { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public void ApplyPayment(
+        decimal totalAmount,
+        decimal principalAllocation,
+        decimal interestAllocation,
+        decimal additionalCostsAllocation)
+    {
+        if (totalAmount <= 0
+            || principalAllocation < 0
+            || interestAllocation < 0
+            || additionalCostsAllocation < 0
+            || principalAllocation + interestAllocation + additionalCostsAllocation != totalAmount)
+        {
+            throw new ArgumentException("Payment allocations must be non-negative and sum to the total amount.");
+        }
+
+        if (principalAllocation > PrincipalOriginal - PrincipalPaid
+            || interestAllocation > InterestAccrued - InterestPaid
+            || additionalCostsAllocation > AdditionalCosts - AdditionalCostsPaid)
+        {
+            throw new InvalidOperationException(
+                "Payment allocations cannot exceed the remaining balance in each account bucket.");
+        }
+
+        PrincipalPaid += principalAllocation;
+        InterestPaid += interestAllocation;
+        AdditionalCostsPaid += additionalCostsAllocation;
+    }
+
     public static FinancialAccount Create(
         Guid caseId,
         string currency,

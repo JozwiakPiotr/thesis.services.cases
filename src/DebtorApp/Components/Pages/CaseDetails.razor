@@ -1,0 +1,446 @@
+@page "/cases/{CaseNumber}"
+@rendermode InteractiveServer
+@inject IHttpClientFactory HttpClientFactory
+@using System.Net
+@using System.Text.Json
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>@(caseDetails is null ? "Case details" : $"Case {caseDetails.CaseNumber}")</PageTitle>
+
+<a class="btn btn-link px-0 mb-3" href="/">Back to cases</a>
+<h1>Case details</h1>
+
+@if (isLoading)
+{
+    <p>Loading case details...</p>
+}
+else if (caseMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@caseMessage</div>
+}
+else if (caseDetails is not null)
+{
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="h4">Case @caseDetails.CaseNumber</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Case ID</dt>
+                <dd class="col-sm-8">@caseDetails.CaseId</dd>
+                <dt class="col-sm-4">Creditor ID</dt>
+                <dd class="col-sm-8">@caseDetails.CreditorId</dd>
+                <dt class="col-sm-4">External reference</dt>
+                <dd class="col-sm-8">@caseDetails.ExternalReferenceNumber</dd>
+                <dt class="col-sm-4">Document number</dt>
+                <dd class="col-sm-8">@caseDetails.DocumentNumber</dd>
+                <dt class="col-sm-4">Issue date</dt>
+                <dd class="col-sm-8">@caseDetails.IssueDate</dd>
+                <dt class="col-sm-4">Due date</dt>
+                <dd class="col-sm-8">@caseDetails.DueDate</dd>
+                <dt class="col-sm-4">System entry date</dt>
+                <dd class="col-sm-8">@caseDetails.SystemEntryDate</dd>
+                @if (caseDetails.ActivatedAt is not null)
+                {
+                    <dt class="col-sm-4">Activated at</dt>
+                    <dd class="col-sm-8">@caseDetails.ActivatedAt</dd>
+                }
+                <dt class="col-sm-4">Lifecycle status</dt>
+                <dd class="col-sm-8">@caseDetails.LifecycleStatus</dd>
+                <dt class="col-sm-4">Operational status</dt>
+                <dd class="col-sm-8">@caseDetails.OperationalStatus</dd>
+                <dt class="col-sm-4">Negotiator</dt>
+                <dd class="col-sm-8">@(caseDetails.NegotiatorId ?? "Unassigned")</dd>
+            </dl>
+        </div>
+    </section>
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="h4">Debtor</h2>
+            <dl class="row">
+                <dt class="col-sm-4">Type</dt>
+                <dd class="col-sm-8">@caseDetails.Debtor.Type</dd>
+                <dt class="col-sm-4">Name</dt>
+                <dd class="col-sm-8">@caseDetails.Debtor.Name</dd>
+                <dt class="col-sm-4">Tax ID</dt>
+                <dd class="col-sm-8">@caseDetails.Debtor.TaxId</dd>
+            </dl>
+            @foreach (var address in caseDetails.Debtor.Addresses)
+            {
+                <address>
+                    @address.Street @address.BuildingNumber
+                    @if (!string.IsNullOrWhiteSpace(address.ApartmentNumber))
+                    {
+                        <text>/@address.ApartmentNumber</text>
+                    }
+                    <br />
+                    @address.PostalCode @address.City, @address.Country
+                </address>
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-body">
+            <h2 class="h4">Remaining balances</h2>
+            @if (isAccountMissing)
+            {
+                <div class="alert alert-info mb-0" role="status">
+                    No financial account has been created for this case yet.
+                </div>
+            }
+            else if (balanceMessage is not null)
+            {
+                <div class="alert alert-danger mb-0" role="alert">@balanceMessage</div>
+            }
+            else if (balance is not null)
+            {
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Balance</th>
+                            <th>Original / accrued</th>
+                            <th>Paid</th>
+                            <th>Remaining</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th>Principal</th>
+                            <td>@Money(balance.Principal.Original)</td>
+                            <td>@Money(balance.Principal.Paid)</td>
+                            <td>@Money(balance.Principal.Remaining)</td>
+                        </tr>
+                        <tr>
+                            <th>Interest</th>
+                            <td>@Money(balance.Interest.Accrued)</td>
+                            <td>@Money(balance.Interest.Paid)</td>
+                            <td>@Money(balance.Interest.Remaining)</td>
+                        </tr>
+                        <tr>
+                            <th>Costs</th>
+                            <td colspan="2">-</td>
+                            <td>@Money(balance.CostsRemaining)</td>
+                        </tr>
+                        <tr class="table-light">
+                            <th colspan="3">Total remaining</th>
+                            <td><strong>@Money(balance.TotalRemaining)</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            }
+            @if (managerAccessMessage is not null)
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="status">@managerAccessMessage</div>
+            }
+        </div>
+    </section>
+
+    @if (isManager && balance is not null)
+    {
+        <section class="card mt-4">
+            <div class="card-body">
+                <h2 class="h4">Record payment</h2>
+                @if (paymentMessage is not null)
+                {
+                    <div class="alert @paymentMessageClass" role="alert">@paymentMessage</div>
+                }
+                <EditForm Model="paymentForm" OnValidSubmit="RecordPaymentAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="paymentExternalId">Payment reference</label>
+                            <InputText id="paymentExternalId" class="form-control" @bind-Value="paymentForm.ExternalId" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="paymentDate">Payment date</label>
+                            <InputDate id="paymentDate" class="form-control" @bind-Value="paymentForm.PaymentDate" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="paymentTotal">Total amount</label>
+                            <InputNumber id="paymentTotal" class="form-control" @bind-Value="paymentForm.TotalAmount" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="paymentPrincipal">Principal allocation</label>
+                            <InputNumber id="paymentPrincipal" class="form-control" @bind-Value="paymentForm.PrincipalAllocation" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="paymentInterest">Interest allocation</label>
+                            <InputNumber id="paymentInterest" class="form-control" @bind-Value="paymentForm.InterestAllocation" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="paymentCosts">Costs allocation</label>
+                            <InputNumber id="paymentCosts" class="form-control" @bind-Value="paymentForm.AdditionalCostsAllocation" />
+                        </div>
+                    </div>
+                    <p class="form-text">
+                        Enter the allocation explicitly. Principal, interest, and costs must sum to the total,
+                        and each allocation cannot exceed its remaining balance.
+                    </p>
+                    <button class="btn btn-primary mt-3" type="submit" disabled="@isRecordingPayment">
+                        @(isRecordingPayment ? "Recording..." : "Record payment")
+                    </button>
+                </EditForm>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    [Parameter]
+    public string CaseNumber { get; set; } = string.Empty;
+
+    private CaseDetailsResponse? caseDetails;
+    private AccountBalanceResponse? balance;
+    private readonly PaymentForm paymentForm = new();
+    private bool isLoading = true;
+    private bool isAccountMissing;
+    private bool isManager;
+    private bool isRecordingPayment;
+    private string? caseMessage;
+    private string? balanceMessage;
+    private string? managerAccessMessage;
+    private string? paymentMessage;
+    private string paymentMessageClass = "alert-info";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        isAccountMissing = false;
+        isManager = await IsManagerAsync();
+        caseMessage = null;
+        balanceMessage = null;
+        managerAccessMessage = null;
+        paymentMessage = null;
+        balance = null;
+
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CasesApi");
+            using var response = await client.GetAsync(
+                $"api/cases/{Uri.EscapeDataString(CaseNumber)}");
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                caseMessage = "The case was not found or you do not have access to it.";
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                caseMessage = $"Could not load case details ({(int)response.StatusCode}).";
+                return;
+            }
+
+            caseDetails = await response.Content.ReadFromJsonAsync<CaseDetailsResponse>();
+            if (caseDetails is null)
+            {
+                caseMessage = "The case details response was empty.";
+                return;
+            }
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            caseMessage = "Could not load case details. Please try again later.";
+            return;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+
+        await LoadBalanceAsync();
+    }
+
+    private async Task LoadBalanceAsync()
+    {
+        isAccountMissing = false;
+        balanceMessage = null;
+
+        try
+        {
+            var client = HttpClientFactory.CreateClient("PaymentsApi");
+            using var response = await client.GetAsync(
+                $"api/accounts/{caseDetails!.CaseId}/balance");
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                isAccountMissing = true;
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                balanceMessage = $"Could not load balances ({(int)response.StatusCode}).";
+                return;
+            }
+
+            balance = await response.Content.ReadFromJsonAsync<AccountBalanceResponse>();
+            if (balance is null)
+            {
+                balanceMessage = "The balances response was empty.";
+            }
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            balanceMessage = "Could not load balances because the Payments API request failed.";
+        }
+    }
+
+    private async Task<bool> IsManagerAsync()
+    {
+        try
+        {
+            var client = HttpClientFactory.CreateClient("CasesApi");
+            using var response = await client.GetAsync("api/negotiators");
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                return false;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                managerAccessMessage =
+                    $"Could not verify permission to record payments ({(int)response.StatusCode}).";
+                return false;
+            }
+
+            return true;
+        }
+        catch (HttpRequestException)
+        {
+            managerAccessMessage = "Could not verify permission to record payments.";
+            return false;
+        }
+    }
+
+    private async Task RecordPaymentAsync()
+    {
+        isRecordingPayment = true;
+        paymentMessage = null;
+
+        try
+        {
+            var client = HttpClientFactory.CreateClient("PaymentsApi");
+            var request = new RecordPaymentRequest(
+                paymentForm.ExternalId,
+                new DateTimeOffset(
+                    paymentForm.PaymentDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)),
+                paymentForm.TotalAmount,
+                paymentForm.PrincipalAllocation,
+                paymentForm.InterestAllocation,
+                paymentForm.AdditionalCostsAllocation);
+            using var response = await client.PostAsJsonAsync(
+                $"api/accounts/{caseDetails!.CaseId}/payments",
+                request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var responseMessage = await response.Content.ReadAsStringAsync();
+                paymentMessage = string.IsNullOrWhiteSpace(responseMessage)
+                    ? $"Could not record payment ({(int)response.StatusCode})."
+                    : $"Could not record payment ({(int)response.StatusCode}): {responseMessage}";
+                paymentMessageClass = "alert-danger";
+                return;
+            }
+
+            paymentForm.ExternalId = string.Empty;
+            paymentForm.TotalAmount = 0;
+            paymentForm.PrincipalAllocation = 0;
+            paymentForm.InterestAllocation = 0;
+            paymentForm.AdditionalCostsAllocation = 0;
+            paymentMessage = "Payment recorded successfully.";
+            paymentMessageClass = "alert-success";
+            await LoadBalanceAsync();
+        }
+        catch (HttpRequestException)
+        {
+            paymentMessage = "Could not record the payment because the Payments API request failed.";
+            paymentMessageClass = "alert-danger";
+        }
+        finally
+        {
+            isRecordingPayment = false;
+        }
+    }
+
+    private string Money(decimal amount) =>
+        $"{amount:N2} {balance?.Currency}";
+
+    private sealed class PaymentForm
+    {
+        [Required, StringLength(128)]
+        public string ExternalId { get; set; } = string.Empty;
+
+        public DateOnly PaymentDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+        [Range(typeof(decimal), "0.01", "9999999999999999.99")]
+        public decimal TotalAmount { get; set; }
+
+        [Range(typeof(decimal), "0", "9999999999999999.99")]
+        public decimal PrincipalAllocation { get; set; }
+
+        [Range(typeof(decimal), "0", "9999999999999999.99")]
+        public decimal InterestAllocation { get; set; }
+
+        [Range(typeof(decimal), "0", "9999999999999999.99")]
+        public decimal AdditionalCostsAllocation { get; set; }
+    }
+
+    private sealed record RecordPaymentRequest(
+        string ExternalId,
+        DateTimeOffset PaymentDate,
+        decimal TotalAmount,
+        decimal PrincipalAllocation,
+        decimal InterestAllocation,
+        decimal AdditionalCostsAllocation);
+
+    private sealed record CaseDetailsResponse(
+        Guid CaseId,
+        string CaseNumber,
+        Guid CreditorId,
+        string ExternalReferenceNumber,
+        string DocumentNumber,
+        DateOnly IssueDate,
+        DateOnly DueDate,
+        DateOnly SystemEntryDate,
+        string LifecycleStatus,
+        string OperationalStatus,
+        DateTimeOffset? ActivatedAt,
+        string? NegotiatorId,
+        DebtorResponse Debtor);
+
+    private sealed record DebtorResponse(
+        string Type,
+        string Name,
+        string TaxId,
+        IReadOnlyList<AddressResponse> Addresses);
+
+    private sealed record AddressResponse(
+        string Country,
+        string City,
+        string PostalCode,
+        string? Street,
+        string BuildingNumber,
+        string? ApartmentNumber);
+
+    private sealed record AccountBalanceResponse(
+        Guid CaseId,
+        string Currency,
+        PrincipalBalance Principal,
+        InterestBalance Interest,
+        decimal CostsRemaining,
+        decimal TotalRemaining);
+
+    private sealed record PrincipalBalance(
+        decimal Original,
+        decimal Paid,
+        decimal Remaining);
+
+    private sealed record InterestBalance(
+        decimal Accrued,
+        decimal Paid,
+        decimal Remaining);
+}
