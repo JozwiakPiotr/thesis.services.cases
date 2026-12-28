@@ -39,15 +39,58 @@ public sealed class FinancialAccountInterestTests
         Assert.That(interestBearingAccount.InterestAccrued, Is.Zero);
     }
 
+    [Test]
+    public void AccrueInterest_UsesOnlyRemainingPrincipalAndDoesNotCompoundAccruedInterest()
+    {
+        var account = CreateAccount(
+            principalOriginal: 1000,
+            interestAccrued: 500,
+            interestRate: 36.5m,
+            interestType: InterestType.Contractual);
+
+        Assert.That(
+            account.AccrueInterest(new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero)),
+            Is.EqualTo(1m));
+        account.ApplyPayment(400m, 400m, 0m, 0m);
+
+        Assert.That(
+            account.AccrueInterest(new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero)),
+            Is.EqualTo(0.6m));
+        account.ApplyPayment(600m, 600m, 0m, 0m);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                account.AccrueInterest(new DateTimeOffset(2026, 1, 4, 0, 0, 0, TimeSpan.Zero)),
+                Is.Zero);
+            Assert.That(account.InterestAccrued, Is.EqualTo(501.6m));
+            Assert.That(account.PrincipalPaid, Is.EqualTo(account.PrincipalOriginal));
+        });
+    }
+
+    [Test]
+    public void AccrueInterest_AllowsZeroConfiguredRateForAnInterestBearingAccount()
+    {
+        var account = CreateAccount(
+            principalOriginal: 1000,
+            interestRate: 0,
+            interestType: InterestType.Contractual);
+        var calculatedAt = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
+
+        Assert.That(account.AccrueInterest(calculatedAt), Is.Zero);
+        Assert.That(account.InterestLastCalculatedAt, Is.EqualTo(calculatedAt));
+    }
+
     private static FinancialAccount CreateAccount(
         decimal principalOriginal,
         decimal interestRate,
-        InterestType interestType) =>
+        InterestType interestType,
+        decimal interestAccrued = 0) =>
         FinancialAccount.Create(
             Guid.NewGuid(),
             "PLN",
             principalOriginal,
-            0,
+            interestAccrued,
             0,
             interestRate,
             interestType,

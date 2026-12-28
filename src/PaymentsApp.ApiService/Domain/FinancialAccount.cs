@@ -28,10 +28,10 @@ public sealed class FinancialAccount
             throw new ArgumentOutOfRangeException(nameof(interestRate));
         }
 
-        if ((interestType == InterestType.None) != (interestRate == 0))
+        if (interestType == InterestType.None && interestRate != 0)
         {
             throw new ArgumentException(
-                "A non-zero annual rate is required for interest-bearing accounts, and must be zero for accounts with no interest.",
+                "The annual rate must be zero for accounts with no interest.",
                 nameof(interestRate));
         }
 
@@ -66,6 +66,11 @@ public sealed class FinancialAccount
     public DateOnly HandoverDate { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>
+    /// Accrues simple interest on remaining principal using Actual/365 Fixed.
+    /// Elapsed UTC time is measured in fractional days; each calculation rounds
+    /// to currency cents away from zero and carries fractional cents forward.
+    /// </summary>
     public decimal AccrueInterest(DateTimeOffset calculatedAt)
     {
         if (InterestType == InterestType.None || calculatedAt <= InterestLastCalculatedAt)

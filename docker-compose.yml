@@ -127,6 +127,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__payments: "Host=postgres;Port=5432;Database=payments;Username=postgres;Password=postgres;GSS Encryption Mode=Disable"
+      InterestAccrual__AnnualRatePercent: "${INTEREST_ACCRUAL_ANNUAL_RATE_PERCENT:-0}"
       Keycloak__Authority: http://localhost:8080/realms/cases
       Keycloak__Audience: api
       Keycloak__MetadataAddress: http://keycloak:8080/realms/cases/.well-known/openid-configuration

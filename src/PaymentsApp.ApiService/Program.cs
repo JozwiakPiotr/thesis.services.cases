@@ -28,6 +28,12 @@ builder.Services.AddProblemDetails();
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
     options.MultipartBodyLengthLimit = PaymentWorkbookImportService.MaximumWorkbookBytes + 64 * 1024);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<InterestAccrualOptions>()
+    .Bind(builder.Configuration.GetSection(InterestAccrualOptions.SectionName))
+    .Validate(
+        options => options.AnnualRatePercent is >= 0 and <= 1000,
+        "InterestAccrual:AnnualRatePercent must be between 0 and 1000.")
+    .ValidateOnStart();
 builder.Services.AddScoped<InterestAccrualService>();
 builder.Services.AddSingleton<WorkbookReader>();
 builder.Services.AddScoped<IPaymentWorkbookImportService, PaymentWorkbookImportService>();

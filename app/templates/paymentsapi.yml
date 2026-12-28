@@ -34,6 +34,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.payments.database.credentialsSecretName }}
                   key: {{ .Values.payments.database.connectionStringKey }}
+            - name: InterestAccrual__AnnualRatePercent
+              value: {{ .Values.payments.interestAccrual.annualRatePercent | quote }}
             - name: Keycloak__Authority
               value: https://{{ .Values.urls.keycloak }}/realms/cases
             - name: Keycloak__MetadataAddress
