@@ -1,19 +1,101 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
 
-<header class="topbar">
-    <a class="brand" href="/">Debt cases</a>
-    <AuthorizeView>
-        <Authorized Context="authContext">
-            <span class="user-info">
-                Zalogowany: @(authContext.User.Identity?.Name
-                    ?? authContext.User.FindFirst("preferred_username")?.Value
-                    ?? authContext.User.FindFirst("email")?.Value
-                    ?? "użytkownik")
-            </span>
-        </Authorized>
-    </AuthorizeView>
-</header>
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="/">Debt cases</a>
 
-<main class="page">
-    @Body
-</main>
+        <nav class="primary-nav" aria-label="Main navigation">
+            <NavLink class="@PrimaryLinkClass("cases")" href="/" Match="NavLinkMatch.All">Cases</NavLink>
+            <NavLink class="@PrimaryLinkClass("reports")" href="/reports/collection-effectiveness">Reports</NavLink>
+            <NavLink class="@PrimaryLinkClass("dialer")" href="/dialer">Dialer</NavLink>
+            <NavLink class="@PrimaryLinkClass("imports")" href="/cases/import">Imports</NavLink>
+        </nav>
+    </aside>
+
+    <div class="content-shell">
+        <header class="context-bar">
+            <nav class="context-nav" aria-label="Section navigation">
+                @if (CurrentSection == "cases")
+                {
+                    <NavLink class="context-link" href="/" Match="NavLinkMatch.All">All cases</NavLink>
+                    <NavLink class="context-link" href="/cases/search">Search</NavLink>
+                }
+                else if (CurrentSection == "reports")
+                {
+                    <NavLink class="context-link" href="/reports/collection-effectiveness">Collection effectiveness</NavLink>
+                }
+                else if (CurrentSection == "dialer")
+                {
+                    <NavLink class="context-link" href="/dialer">Dialer</NavLink>
+                }
+                else
+                {
+                    <NavLink class="context-link" href="/cases/import">Import cases</NavLink>
+                    <NavLink class="context-link" href="/payments/import">Import payments</NavLink>
+                }
+            </nav>
+
+            <AuthorizeView>
+                <Authorized Context="authContext">
+                    <span class="user-info">
+                        Zalogowany: @(authContext.User.Identity?.Name
+                            ?? authContext.User.FindFirst("preferred_username")?.Value
+                            ?? authContext.User.FindFirst("email")?.Value
+                            ?? "użytkownik")
+                    </span>
+                </Authorized>
+            </AuthorizeView>
+        </header>
+
+        <main class="page">
+            @Body
+        </main>
+    </div>
+</div>
+
+@code {
+    private string CurrentSection
+    {
+        get
+        {
+            var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+
+            if (path.StartsWith("/reports", StringComparison.OrdinalIgnoreCase))
+            {
+                return "reports";
+            }
+
+            if (path.Equals("/dialer", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/dialer/", StringComparison.OrdinalIgnoreCase))
+            {
+                return "dialer";
+            }
+
+            if (path.Equals("/cases/import", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/payments/import", StringComparison.OrdinalIgnoreCase))
+            {
+                return "imports";
+            }
+
+            return "cases";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private string PrimaryLinkClass(string section) =>
+        CurrentSection == section ? "primary-link active" : "primary-link";
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args) =>
+        _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+}

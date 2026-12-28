@@ -1,24 +1,137 @@
-.topbar {
-    align-items: center;
+.app-shell {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    min-height: 100vh;
+}
+
+.sidebar {
     background: #172033;
     color: white;
     display: flex;
-    justify-content: space-between;
-    padding: 1rem 2rem;
+    flex-direction: column;
+    gap: 2rem;
+    padding: 1.5rem 1rem;
 }
 
 .brand {
     color: white;
+    font-size: 1.15rem;
     font-weight: 700;
+    padding: .5rem .75rem;
     text-decoration: none;
 }
 
+.primary-nav {
+    display: grid;
+    gap: .35rem;
+}
+
+.primary-link {
+    border-radius: .5rem;
+    color: #cbd5e1;
+    font-weight: 600;
+    padding: .75rem;
+    text-decoration: none;
+}
+
+.primary-link:hover,
+.primary-link.active {
+    background: #2b3850;
+    color: white;
+}
+
+.content-shell {
+    min-width: 0;
+}
+
+.context-bar {
+    align-items: center;
+    background: white;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    min-height: 4.5rem;
+    padding: .75rem 2rem;
+}
+
+.context-nav {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.context-link {
+    border-radius: .4rem;
+    color: #475569;
+    font-weight: 600;
+    padding: .6rem .75rem;
+    text-decoration: none;
+}
+
+.context-link:hover,
+.context-link.active {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
 .user-info {
+    color: #475569;
+    flex: 0 0 auto;
     font-size: .95rem;
 }
 
 .page {
+    box-sizing: border-box;
     margin: 0 auto;
     max-width: 1200px;
     padding: 2rem;
+    width: 100%;
+}
+
+@media (max-width: 760px) {
+    .app-shell {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+        gap: 1rem;
+        padding: .75rem 1rem;
+    }
+
+    .brand {
+        padding: .35rem .5rem;
+    }
+
+    .primary-nav {
+        display: flex;
+        gap: .25rem;
+        overflow-x: auto;
+    }
+
+    .primary-link {
+        flex: 0 0 auto;
+        padding: .65rem .75rem;
+    }
+
+    .context-bar {
+        align-items: flex-start;
+        flex-direction: column-reverse;
+        padding: .75rem 1rem;
+    }
+
+    .context-nav {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .context-link {
+        flex: 0 0 auto;
+    }
+
+    .page {
+        padding: 1.25rem 1rem;
+    }
 }
