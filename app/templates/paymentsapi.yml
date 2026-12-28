@@ -1,0 +1,91 @@
+{{- if .Values.payments.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paymentsapi
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: paymentsapi
+  template:
+    metadata:
+      labels:
+        app: paymentsapi
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: paymentsapi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          image: "{{ .Values.images.paymentsapi.repository }}:{{ .Values.images.paymentsapi.tag }}"
+          env:
+            - name: ASPNETCORE_URLS
+              value: http://+:8080
+            - name: ConnectionStrings__payments
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.payments.database.credentialsSecretName }}
+                  key: {{ .Values.payments.database.connectionStringKey }}
+            - name: Keycloak__Authority
+              value: https://{{ .Values.urls.keycloak }}/realms/cases
+            - name: Keycloak__MetadataAddress
+              value: https://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
+            - name: Keycloak__Audience
+              value: api
+            - name: Keycloak__BackchannelBaseAddress
+              value: https://{{ .Values.urls.keycloak }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector-collector.observability.svc.cluster.local:4317
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: grpc
+            - name: OTEL_SERVICE_NAME
+              value: payments-api
+            - name: OTEL_METRICS_EXPORTER
+              value: none
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+          ports:
+            - name: http
+              containerPort: 8080
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paymentsapi
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: paymentsapi
+spec:
+  selector:
+    app: paymentsapi
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: paymentsapi
+  namespace: {{ .Release.Namespace }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      app: paymentsapi
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+{{- end }}

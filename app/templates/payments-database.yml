@@ -1,0 +1,28 @@
+{{- if .Values.payments.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: {{ .Values.payments.database.roleName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  name: {{ .Values.payments.database.roleName }}
+  ensure: present
+  login: true
+  databaseRoleReclaimPolicy: retain
+  passwordSecret:
+    name: {{ .Values.payments.database.credentialsSecretName }}
+  cluster:
+    name: {{ .Values.payments.database.clusterName }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ .Values.payments.database.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  name: {{ .Values.payments.database.name }}
+  owner: {{ .Values.payments.database.roleName }}
+  databaseReclaimPolicy: retain
+  cluster:
+    name: {{ .Values.payments.database.clusterName }}
+{{- end }}

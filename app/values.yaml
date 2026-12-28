@@ -5,6 +5,18 @@ images:
   debtorapp:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-debtorapp
     tag: "sha-bf2f379ab1b2c4fc60fd429a68f51a685e66f4b0"
+  paymentsapi:
+    repository: ghcr.io/jozwiakpiotr/thesis.services.cases-paymentsapi
+    tag: "sha-bf2f379ab1b2c4fc60fd429a68f51a685e66f4b0"
+
+payments:
+  enabled: false
+  database:
+    clusterName: pg-cases
+    name: payments
+    roleName: paymentsapi
+    credentialsSecretName: paymentsapi-db-credentials
+    connectionStringKey: PAYMENTS_CONNECTION_STRING
 
 urls:
   keycloak: "keycloak.contoso.lab"

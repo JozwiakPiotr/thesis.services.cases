@@ -24,7 +24,7 @@
   - [x] konfiguracja sekretu, ochrony `master` i dostępu klastra do obrazu
 - [ ] payments
   - [x] ręczne dodawanie wpłat (w szczegółach sprawy; jawny podział na kapitał, odsetki i koszty)
-  - [ ] cykliczne naliczanie odsetek
+  - [ ] cykliczne naliczanie odsetek według rocznej stopy od pozostałego kapitału
 - [x] rozpoczęcie obsługi sprawy
 - [x] wyświetlanie szczegółów sprawy
   - kwota ile, spłacono, zostało do zapłaty
@@ -70,20 +70,20 @@
 
 ## CI/CD
 
-Workflow znajduje się w `.github/workflows/cicd.yml`. Pull request do `master` uruchamia testy .NET, walidację chartu Helm i kontrolny build obu obrazów. Po scaleniu zmian w `src/` workflow publikuje oba obrazy przez `docker compose build --push`, tagując je SHA commita, a następnie otwiera jeden PR aktualizujący oba tagi w `app/values.yaml`. Obrazy mają osobne repozytoria GHCR, ale tagi są aktualizowane razem. Po scaleniu PR-a Argo CD synchronizuje chart z gałęzi `master`. Ponieważ oba tagi wskazują SHA commita, oba Deploymenty mogą zostać zrestartowane po każdym takim wdrożeniu, nawet jeśli zawartość jednego obrazu się nie zmieniła. Pipeline nie łączy się bezpośrednio z klastrem.
+Workflow znajduje się w `.github/workflows/cicd.yml`. Pull request do `master` uruchamia testy .NET, walidację chartu Helm i kontrolny build wszystkich obrazów aplikacji. Po scaleniu zmian w `src/` workflow publikuje obrazy przez `docker compose build --push`, tagując je SHA commita, a następnie otwiera jeden PR aktualizujący tagi w `app/values.yaml`. Obrazy mają osobne repozytoria GHCR, ale tagi są aktualizowane razem. Po scaleniu PR-a Argo CD synchronizuje chart z gałęzi `master`. Ponieważ tagi wskazują SHA commita, Deploymenty mogą zostać zrestartowane po każdym takim wdrożeniu, nawet jeśli zawartość jednego obrazu się nie zmieniła. Pipeline nie łączy się bezpośrednio z klastrem.
 
 Po skonfigurowaniu sekretu uruchom ręcznie workflow przez `workflow_dispatch` na `master`, aby opublikować pierwsze wersje obu obrazów. Później oba obrazy są publikowane po zmianach w kodzie lub konfiguracji budowania.
 
-Budowanie i publikowanie korzysta z definicji `apiservice` i `debtorapp` w `docker-compose.yml`. Workflow wskazuje te usługi jawnie, więc nie publikuje obrazów zależności `postgres` i `keycloak` ani opcjonalnego `paymentsapi`.
+Budowanie i publikowanie korzysta z definicji `apiservice`, `debtorapp` i `paymentsapi` w `docker-compose.yml`. Workflow wskazuje te usługi jawnie, więc nie publikuje obrazów zależności `postgres` i `keycloak`.
 
 Przed uruchomieniem workflow skonfiguruj:
 
 1. Sekret repozytorium `CI_PR_TOKEN` jako fine-grained Personal Access Token ograniczony do tego repozytorium, z uprawnieniami `Contents: Read and write` oraz `Pull requests: Read and write`. Jest używany do utworzenia PR-u, którego zdarzenie uruchomi walidację chartu.
 2. Reguły ochrony `master`: wymagaj PR-u i pozytywnego checka `validate`; zabroń bezpośredniego pushowania.
 3. W Argo CD ustaw źródło chartu na ścieżkę `app` i gałąź `master`, z automatycznym sync.
-4. Ustaw oba pakiety GHCR (`apiservice` i `debtorapp`) jako publiczne, aby OpenShift mógł pobierać obrazy bez poświadczeń. Jeśli mają pozostać prywatne, skonfiguruj w namespace `imagePullSecret`.
+4. Ustaw pakiety GHCR (`apiservice`, `debtorapp` i `paymentsapi`) jako publiczne, aby OpenShift mógł pobierać obrazy bez poświadczeń. Jeśli mają pozostać prywatne, skonfiguruj w namespace `imagePullSecret`.
 
-Workflow buduje obrazy `CasesApp.ApiService` i `DebtorApp`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
+Workflow buduje obrazy `CasesApp.ApiService`, `DebtorApp` i `PaymentsApp.ApiService`. Sekrety aplikacji, keytab i poświadczenia klastra nie powinny trafiać do Git ani do tego pipeline'u.
 
 ## Płatności lokalnie
 
@@ -93,7 +93,7 @@ Aby lokalnie uruchomić formularz wpłaty i salda w szczegółach sprawy, włąc
 docker compose --profile payments up --build
 ```
 
-Wpłata wymaga roli managera oraz jawnego podziału kwoty na kapitał, odsetki i koszty. `paymentsapi` nie jest jeszcze publikowany przez CI ani wdrażany przez chart Helm.
+Wpłata wymaga roli managera oraz jawnego podziału kwoty na kapitał, odsetki i koszty. Payments API codziennie nalicza odsetki według rocznej stopy zapisanej na koncie, proporcjonalnie do pozostałego kapitału; naliczanie rozpoczyna się od daty przekazania sprawy. Chart tworzy bazę `payments` i rolę `paymentsapi` przez CloudNativePG, gdy `payments.enabled` jest włączone przez PR aktualizujący obrazy. Przed scaleniem takiego PR-a w namespace `cases` musi istnieć Secret `paymentsapi-db-credentials` typu `kubernetes.io/basic-auth`, zawierający `username`, `password` oraz klucz `PAYMENTS_CONNECTION_STRING`; secret jest używany przez Operatora i API, nie trafia do Git. Użyj connection stringa z hostem `pg-cases-rw`, bazą `payments` i użytkownikiem `paymentsapi`.
 
 ## Bezpieczeństwo kontenerów
 

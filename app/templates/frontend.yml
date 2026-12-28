@@ -41,6 +41,9 @@ metadata:
 data:
   ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
   CasesApi__BaseAddress: http://apiservice
+  {{ if .Values.payments.enabled }}
+  PaymentsApi__BaseAddress: http://paymentsapi
+  {{ end }}
   Keycloak__Authority: https://{{ .Values.urls.keycloak }}/realms/cases
   Keycloak__MetadataAddress: https://{{ .Values.urls.keycloak }}/realms/cases/.well-known/openid-configuration
   Keycloak__ClientId: debtorapp
