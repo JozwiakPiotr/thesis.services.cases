@@ -1,0 +1,161 @@
+@page "/reports/collection-effectiveness"
+@inject IHttpClientFactory HttpClientFactory
+
+<PageTitle>Collection effectiveness report</PageTitle>
+
+<h1>Collection effectiveness report</h1>
+<p>
+    Totals use persisted financial accounts (one per case) and recorded payments.
+    Date filters apply to payment dates in UTC; no debtor or case details are included.
+</p>
+
+<section class="card mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="fromDate">Payments from</label>
+            <input id="fromDate" class="form-control" type="date" @bind="fromDate" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="toDate">Payments through</label>
+            <input id="toDate" class="form-control" type="date" @bind="toDate" />
+        </div>
+        <div class="col-md-4">
+            <button class="btn btn-primary" @onclick="GenerateReportAsync" disabled="@isLoading">
+                @(isLoading ? "Generating..." : "Generate report")
+            </button>
+        </div>
+    </div>
+</section>
+
+@if (message is not null)
+{
+    <div class="alert @messageClass mb-3" role="alert">@message</div>
+}
+
+@if (report is not null)
+{
+    <p>
+        Generated @report.GeneratedAt.ToLocalTime().ToString("g").
+        @if (report.From is not null || report.To is not null)
+        {
+            <span>Payment dates: @(report.From?.ToString("yyyy-MM-dd") ?? "earliest") – @(report.To?.ToString("yyyy-MM-dd") ?? "latest").</span>
+        }
+        else
+        {
+            <span>All payment dates.</span>
+        }
+    </p>
+
+    @if (report.Currencies.Count == 0)
+    {
+        <p>No financial accounts are available for this report.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Currency</th>
+                        <th>Accounts (cases)</th>
+                        <th>Accounts with payments</th>
+                        <th>Debt recorded</th>
+                        <th>Payments received</th>
+                        <th>Effectiveness</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var currency in report.Currencies)
+                    {
+                        <tr>
+                            <td>@currency.Currency</td>
+                            <td>@currency.AccountCount</td>
+                            <td>@currency.AccountsWithPayments</td>
+                            <td>@currency.TotalDebtAmount.ToString("N2")</td>
+                            <td>@currency.CollectedAmount.ToString("N2")</td>
+                            <td>@currency.EffectivenessPercent.ToString("N2")%</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private bool isLoading;
+    private string? message;
+    private string messageClass = "alert-info";
+    private CollectionEffectivenessReport? report;
+
+    protected override Task OnInitializedAsync() => GenerateReportAsync();
+
+    private async Task GenerateReportAsync()
+    {
+        isLoading = true;
+        message = null;
+        report = null;
+
+        try
+        {
+            var query = new List<string>();
+            if (fromDate is not null)
+            {
+                query.Add($"from={fromDate.Value:yyyy-MM-dd}");
+            }
+
+            if (toDate is not null)
+            {
+                query.Add($"to={toDate.Value:yyyy-MM-dd}");
+            }
+
+            var suffix = query.Count == 0 ? string.Empty : $"?{string.Join("&", query)}";
+            var client = HttpClientFactory.CreateClient("PaymentsApi");
+            using var response = await client.GetAsync(
+                $"api/reports/collection-effectiveness{suffix}");
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                message = "This report is available to managers only.";
+                messageClass = "alert-warning";
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                message = response.StatusCode == System.Net.HttpStatusCode.BadRequest
+                    ? "The payment date range is invalid."
+                    : "Could not generate the report.";
+                messageClass = "alert-danger";
+                return;
+            }
+
+            report = await response.Content.ReadFromJsonAsync<CollectionEffectivenessReport>();
+        }
+        catch (HttpRequestException)
+        {
+            message = "Could not generate the report.";
+            messageClass = "alert-danger";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private sealed record CollectionEffectivenessReport(
+        DateOnly? From,
+        DateOnly? To,
+        DateTimeOffset GeneratedAt,
+        IReadOnlyList<CurrencyCollectionEffectiveness> Currencies);
+
+    private sealed record CurrencyCollectionEffectiveness(
+        string Currency,
+        int AccountCount,
+        int AccountsWithPayments,
+        decimal TotalDebtAmount,
+        decimal CollectedAmount,
+        decimal EffectivenessPercent);
+}
