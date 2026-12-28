@@ -9,10 +9,13 @@ using AccountEndpoints = PaymentsApp.ApiService.Features.Accounts.Endpoint;
 using PaymentEndpoints = PaymentsApp.ApiService.Features.Payments.Endpoint;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics.AddPrometheusExporter());
 builder.AddNpgsqlDbContext<PaymentsDbContext>("payments");
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -169,6 +172,7 @@ app.MapGet("/", () => "Payments API is running.");
 AccountEndpoints.Map(app);
 PaymentEndpoints.Map(app);
 app.MapDefaultEndpoints();
+app.MapPrometheusScrapingEndpoint().AllowAnonymous();
 
 app.Run();
 
