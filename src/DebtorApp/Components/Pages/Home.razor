@@ -14,77 +14,91 @@
 
 @if (isManager)
 {
-<div class="mb-3">
-    <a class="btn btn-outline-primary" href="/payments/import">Import payments from Excel</a>
-</div>
-<section class="card mb-4">
-    <h2>Add case</h2>
-    <EditForm Model="form" OnValidSubmit="CreateCaseAsync">
-        <DataAnnotationsValidator />
-        <ValidationSummary />
+    <div class="mb-3 d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="/payments/import">Import payments from Excel</a>
+        @if (!isAddCaseFormOpen)
+        {
+            <button class="btn btn-primary" type="button" @onclick="OpenAddCaseForm">Add case</button>
+        }
+    </div>
 
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label" for="creditorId">Creditor ID</label>
-                <InputText id="creditorId" class="form-control" @bind-Value="form.CreditorId" />
+    @if (isAddCaseFormOpen)
+    {
+        <section class="card mb-4" aria-labelledby="addCaseHeading">
+            <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+                <h2 id="addCaseHeading" class="mb-0">Add case</h2>
+                <button class="btn btn-outline-secondary" type="button"
+                        @onclick="CloseAddCaseForm" disabled="@isSubmitting">
+                    Cancel
+                </button>
             </div>
-            <div class="col-md-6">
-                <label class="form-label" for="externalReferenceNumber">External reference</label>
-                <InputText id="externalReferenceNumber" class="form-control" @bind-Value="form.ExternalReferenceNumber" />
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" for="documentNumber">Document number</label>
-                <InputText id="documentNumber" class="form-control" @bind-Value="form.DocumentNumber" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label" for="issueDate">Issue date</label>
-                <InputDate id="issueDate" class="form-control" @bind-Value="form.IssueDate" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label" for="dueDate">Due date</label>
-                <InputDate id="dueDate" class="form-control" @bind-Value="form.DueDate" />
-            </div>
-        </div>
+            <EditForm Model="form" OnValidSubmit="CreateCaseAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
 
-        <h3 class="mt-4">Debtor</h3>
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label" for="name">Name</label>
-                <InputText id="name" class="form-control" @bind-Value="form.Debtor.Name" />
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" for="taxId">Tax ID</label>
-                <InputText id="taxId" class="form-control" @bind-Value="form.Debtor.TaxId" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="country">Country</label>
-                <InputText id="country" class="form-control" @bind-Value="form.Debtor.Address.Country" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="city">City</label>
-                <InputText id="city" class="form-control" @bind-Value="form.Debtor.Address.City" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="postalCode">Postal code</label>
-                <InputText id="postalCode" class="form-control" @bind-Value="form.Debtor.Address.PostalCode" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="street">Street</label>
-                <InputText id="street" class="form-control" @bind-Value="form.Debtor.Address.Street" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="buildingNumber">Building number</label>
-                <InputText id="buildingNumber" class="form-control" @bind-Value="form.Debtor.Address.BuildingNumber" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label" for="apartmentNumber">Apartment number</label>
-                <InputText id="apartmentNumber" class="form-control" @bind-Value="form.Debtor.Address.ApartmentNumber" />
-            </div>
-        </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="creditorId">Creditor ID</label>
+                        <InputText id="creditorId" class="form-control" @bind-Value="form.CreditorId" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="externalReferenceNumber">External reference</label>
+                        <InputText id="externalReferenceNumber" class="form-control" @bind-Value="form.ExternalReferenceNumber" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="documentNumber">Document number</label>
+                        <InputText id="documentNumber" class="form-control" @bind-Value="form.DocumentNumber" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="issueDate">Issue date</label>
+                        <InputDate id="issueDate" class="form-control" @bind-Value="form.IssueDate" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="dueDate">Due date</label>
+                        <InputDate id="dueDate" class="form-control" @bind-Value="form.DueDate" />
+                    </div>
+                </div>
 
-        <button class="btn btn-primary mt-4" type="submit" disabled="@isSubmitting">Add case</button>
-    </EditForm>
-</section>
+                <h3 class="mt-4">Debtor</h3>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="name">Name</label>
+                        <InputText id="name" class="form-control" @bind-Value="form.Debtor.Name" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="taxId">Tax ID</label>
+                        <InputText id="taxId" class="form-control" @bind-Value="form.Debtor.TaxId" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="country">Country</label>
+                        <InputText id="country" class="form-control" @bind-Value="form.Debtor.Address.Country" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="city">City</label>
+                        <InputText id="city" class="form-control" @bind-Value="form.Debtor.Address.City" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="postalCode">Postal code</label>
+                        <InputText id="postalCode" class="form-control" @bind-Value="form.Debtor.Address.PostalCode" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="street">Street</label>
+                        <InputText id="street" class="form-control" @bind-Value="form.Debtor.Address.Street" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="buildingNumber">Building number</label>
+                        <InputText id="buildingNumber" class="form-control" @bind-Value="form.Debtor.Address.BuildingNumber" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="apartmentNumber">Apartment number</label>
+                        <InputText id="apartmentNumber" class="form-control" @bind-Value="form.Debtor.Address.ApartmentNumber" />
+                    </div>
+                </div>
+
+                <button class="btn btn-primary mt-4" type="submit" disabled="@isSubmitting">Add case</button>
+            </EditForm>
+        </section>
+    }
 }
 
 <section class="card">
@@ -179,6 +193,7 @@
     private bool isSubmitting;
     private bool isActivating;
     private bool isManager;
+    private bool isAddCaseFormOpen;
     private string? message;
     private string messageClass = "alert-info";
 
@@ -275,6 +290,10 @@
             isSubmitting = false;
         }
     }
+
+    private void OpenAddCaseForm() => isAddCaseFormOpen = true;
+
+    private void CloseAddCaseForm() => isAddCaseFormOpen = false;
 
     private async Task AssignNegotiatorAsync(CaseListItem item)
     {
