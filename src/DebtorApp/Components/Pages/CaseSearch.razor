@@ -138,6 +138,13 @@
                 return;
             }
 
+            if (!response.IsSuccessStatusCode)
+            {
+                message = $"Could not determine account permissions ({(int)response.StatusCode}).";
+                messageClass = "alert-danger";
+                return;
+            }
+
             response.EnsureSuccessStatusCode();
             isManager = true;
             negotiators = await response.Content.ReadFromJsonAsync<List<NegotiatorItem>>()
@@ -208,6 +215,7 @@
     private async Task SearchCasesAsync()
     {
         currentPage = 1;
+        message = null;
         await LoadCasesAsync();
     }
 
