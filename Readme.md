@@ -80,6 +80,24 @@ Menadżer może zaimportować sprawy na stronie `/cases/import` w aplikacji. Pli
 
 Przykładowy wiersz danych: `d867b81b-762c-4a59-9abd-90dcc404d11b | Ada Example | 0012345678 | EXT-001 | DOC-001 | 2026-01-02 | 2026-02-02 | PL | Warsaw | 00-001 | Main Street | 10 |` (kolumny w kolejności z tabeli; ostatnia wartość jest pusta). Wymagane wartości tekstowe należy wprowadzić jako tekst komórki, a nie formułę. Import przyjmuje pliki do 5 MiB i maksymalnie 500 wierszy spraw. Błędne wiersze są pokazane z numerem wiersza i opisem walidacji; poprawne wiersze są zapisane atomowo w jednej transakcji.
 
+## Import wpłat z Excela
+
+Manager może zaimportować wpłaty na stronie `/payments/import` albo przez endpoint `POST /api/payments/import` w Payments API. Plik `.xlsx` musi zawierać wyłącznie arkusz `Payments` z nagłówkami (każdy dokładnie raz; kolejność może być dowolna):
+
+| Nagłówek | Wymagany | Oczekiwana wartość |
+| --- | --- | --- |
+| `CaseId` | tak | tekst będący identyfikatorem GUID sprawy z istniejącym kontem finansowym |
+| `ExternalId` | tak | tekstowy identyfikator płatności, maks. 128 znaków |
+| `PaymentDate` | tak | data Excela albo tekst ISO 8601 |
+| `TotalAmount` | tak | dodatnia wartość liczbowa, maks. 2 miejsca dziesiętne |
+| `PrincipalAllocation` | tak | nieujemna wartość liczbowa, maks. 2 miejsca dziesiętne |
+| `InterestAllocation` | tak | nieujemna wartość liczbowa, maks. 2 miejsca dziesiętne |
+| `AdditionalCostsAllocation` | tak | nieujemna wartość liczbowa, maks. 2 miejsca dziesiętne |
+
+Przykładowy wiersz: `d867b81b-762c-4a59-9abd-90dcc404d11b | receipt-2026-001 | 2026-12-01 | 300.00 | 250.00 | 40.00 | 10.00`. Identyfikatory należy zapisać jako tekst, datę można podać jako komórkę daty Excela lub tekst ISO 8601, a kwoty jako wartości liczbowe. Alokacje muszą sumować się do kwoty całkowitej, nie przekraczać pozostałych sald konta, a data nie może być przyszła. Plik może mieć maksymalnie 5 MiB i 500 wierszy płatności.
+
+Każdy wiersz jest rozliczany niezależnie i otrzymuje wynik `Imported`, `Duplicate` albo `Failed`; nieudane wiersze nie są raportowane jako zaimportowane. Idempotencja jest wymuszana dla pary konto + `ExternalId`, także przez unikalny indeks bazy danych. Ponowne przesłanie tego samego identyfikatora dla danego konta zwraca jawny wynik duplikatu, bez ponownego zwiększenia salda.
+
 # NICE TO HAVE
 - adcs-issuer
   - offline Root CA
