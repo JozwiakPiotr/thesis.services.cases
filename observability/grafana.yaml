@@ -1,0 +1,245 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grafana
+  namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: observability-grafana-monitoring-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-monitoring-view
+subjects:
+  - kind: ServiceAccount
+    name: grafana
+    namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cases-logs-read-application
+rules:
+  - apiGroups:
+      - loki.grafana.com
+    resources:
+      - application
+    resourceNames:
+      - logs
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cases-logs-read-application
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cases-logs-read-application
+subjects:
+  - kind: ServiceAccount
+    name: grafana
+    namespace: observability
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-service-ca
+  namespace: observability
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: Grafana
+metadata:
+  name: cases-observability
+  namespace: observability
+  labels:
+    dashboards: cases-observability
+spec:
+  config:
+    auth:
+      disable_login_form: "false"
+    security:
+      admin_user: admin
+  deployment:
+    spec:
+      template:
+        spec:
+          volumes:
+            - name: grafana-data
+              persistentVolumeClaim:
+                claimName: cases-observability-pvc
+  persistentVolumeClaim:
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      storageClassName: lvms-vg1
+      resources:
+        requests:
+          storage: 1Gi
+  route:
+    spec:
+      tls:
+        termination: edge
+        insecureEdgeTerminationPolicy: Redirect
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: openshift-workload-prometheus
+  namespace: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: cases-observability
+  datasource:
+    name: OpenShift User Workload Prometheus
+    uid: openshift-workload
+    type: prometheus
+    access: proxy
+    url: https://thanos-querier.openshift-monitoring.svc:9091
+    isDefault: true
+    jsonData:
+      httpHeaderName1: Authorization
+      tlsAuthWithCACert: true
+      timeInterval: 30s
+  valuesFrom:
+    - targetPath: secureJsonData.httpHeaderValue1
+      valueFrom:
+        secretKeyRef:
+          name: prometheus-token
+          key: token
+    - targetPath: secureJsonData.tlsCACert
+      valueFrom:
+        configMapKeyRef:
+          name: prometheus-service-ca
+          key: service-ca.crt
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: cases-logs
+  namespace: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: cases-observability
+  datasource:
+    name: OpenShift application logs
+    uid: cases-logs
+    type: loki
+    access: proxy
+    url: https://cases-logs-gateway-http.openshift-logging.svc.cluster.local:8080/api/logs/v1/application
+    jsonData:
+      httpHeaderName1: Authorization
+      tlsAuthWithCACert: true
+  valuesFrom:
+    - targetPath: secureJsonData.httpHeaderValue1
+      valueFrom:
+        secretKeyRef:
+          name: prometheus-token
+          key: token
+    - targetPath: secureJsonData.tlsCACert
+      valueFrom:
+        configMapKeyRef:
+          name: prometheus-service-ca
+          key: service-ca.crt
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: cases-traces
+  namespace: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: cases-observability
+  datasource:
+    name: Tempo
+    uid: cases-tempo
+    type: tempo
+    access: proxy
+    url: https://tempo-cases-traces-gateway.observability.svc.cluster.local:8080/api/traces/v1/cases/tempo
+    jsonData:
+      httpHeaderName1: Authorization
+      tlsAuthWithCACert: true
+  valuesFrom:
+    - targetPath: secureJsonData.httpHeaderValue1
+      valueFrom:
+        secretKeyRef:
+          name: prometheus-token
+          key: token
+    - targetPath: secureJsonData.tlsCACert
+      valueFrom:
+        configMapKeyRef:
+          name: prometheus-service-ca
+          key: service-ca.crt
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cases-api
+  namespace: observability
+spec:
+  uid: cases-api
+  instanceSelector:
+    matchLabels:
+      dashboards: cases-observability
+  json: |
+    {
+      "title": "Cases API",
+      "uid": "cases-api",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-1h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "API scrape status",
+          "type": "stat",
+          "datasource": { "type": "prometheus", "uid": "openshift-workload" },
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "targets": [
+            { "expr": "up{namespace=\"cases\",service=\"apiservice\"}", "refId": "A" }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "HTTP requests per second",
+          "type": "timeseries",
+          "datasource": { "type": "prometheus", "uid": "openshift-workload" },
+          "gridPos": { "h": 8, "w": 12, "x": 6, "y": 0 },
+          "targets": [
+            { "expr": "sum(rate({__name__=\"http.server.request.duration_seconds_count\"}[5m]))", "refId": "A" }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "HTTP request latency p95",
+          "type": "timeseries",
+          "datasource": { "type": "prometheus", "uid": "openshift-workload" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le) (rate({__name__=\"http.server.request.duration_seconds_bucket\"}[5m])))",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": ".NET GC heap by generation",
+          "type": "timeseries",
+          "datasource": { "type": "prometheus", "uid": "openshift-workload" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "targets": [
+            { "expr": "{__name__=\"dotnet.gc.last_collection.heap.size_bytes\"}", "refId": "A" }
+          ]
+        }
+      ]
+    }

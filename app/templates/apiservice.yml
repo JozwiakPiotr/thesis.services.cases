@@ -39,10 +39,21 @@ spec:
               secretKeyRef:
                 name: {{ .Values.keycloak.adminClientSecretName | quote }}
                 key: {{ .Values.keycloak.adminClientSecretKey | quote }}
+        volumeMounts:
+          - name: keycloak-ca
+            mountPath: /var/run/keycloak-ca
+            readOnly: true
         ports:
           - name: http
             containerPort: 8080
         imagePullPolicy: IfNotPresent
+      volumes:
+        - name: keycloak-ca
+          secret:
+            secretName: debtorapp-tls
+            items:
+              - key: ca.crt
+                path: ca.crt
 ---
 
 apiVersion: v1
@@ -62,6 +73,7 @@ data:
   OTEL_LOGS_EXPORTER: none
   Keycloak__Admin__SynchronizationEnabled: "true"
   Keycloak__Admin__BaseAddress: {{ .Values.keycloak.adminApiBaseAddress | required "keycloak admin API base address missing" | quote }}
+  Keycloak__Admin__CaCertificatePath: /var/run/keycloak-ca/ca.crt
   Keycloak__Admin__Realm: {{ .Values.keycloak.realm | quote }}
   Keycloak__Admin__ClientId: {{ .Values.keycloak.adminClientId | required "Keycloak confidential client ID missing" | quote }}
   Keycloak__Admin__NegotiatorsGroup: {{ .Values.keycloak.negotiatorsGroup | quote }}
