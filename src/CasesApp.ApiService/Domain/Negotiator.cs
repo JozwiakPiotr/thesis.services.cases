@@ -20,6 +20,7 @@ public sealed class Negotiator
         LastName = lastName;
         IsActive = isActive;
         LastSynchronizedAt = lastSynchronizedAt;
+        Availability = NegotiatorAvailability.Unavailable;
     }
 
     public string KeycloakUserId { get; private set; } = null!;
@@ -28,6 +29,7 @@ public sealed class Negotiator
     public string LastName { get; private set; } = string.Empty;
     public bool IsActive { get; private set; }
     public DateTimeOffset LastSynchronizedAt { get; private set; }
+    public NegotiatorAvailability Availability { get; private set; }
 
     public static Negotiator CreateOrSynchronize(
         string keycloakUserId,
@@ -55,12 +57,50 @@ public sealed class Negotiator
         FirstName = firstName ?? string.Empty;
         LastName = lastName ?? string.Empty;
         IsActive = isActive;
+        if (!isActive)
+        {
+            Availability = NegotiatorAvailability.Unavailable;
+        }
+
         LastSynchronizedAt = synchronizedAt;
     }
 
     public void Deactivate(DateTimeOffset synchronizedAt)
     {
         IsActive = false;
+        Availability = NegotiatorAvailability.Unavailable;
         LastSynchronizedAt = synchronizedAt;
+    }
+
+    public void SetAvailability(NegotiatorAvailability availability)
+    {
+        if (!Enum.IsDefined(availability))
+        {
+            throw new ArgumentOutOfRangeException(nameof(availability));
+        }
+
+        if (!IsActive)
+        {
+            throw new InvalidOperationException("An inactive negotiator cannot change availability.");
+        }
+
+        Availability = availability;
+    }
+
+    public void StartCall()
+    {
+        if (!IsActive || Availability != NegotiatorAvailability.Ready)
+        {
+            throw new InvalidOperationException("The negotiator is not ready to start a call.");
+        }
+
+        Availability = NegotiatorAvailability.Unavailable;
+    }
+
+    public void EndCall()
+    {
+        Availability = IsActive
+            ? NegotiatorAvailability.Ready
+            : NegotiatorAvailability.Unavailable;
     }
 }

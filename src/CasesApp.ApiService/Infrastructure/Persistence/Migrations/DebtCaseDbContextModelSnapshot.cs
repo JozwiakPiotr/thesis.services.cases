@@ -78,6 +78,10 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int>("Availability")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -101,7 +105,63 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
 
                     b.HasKey("KeycloakUserId");
 
-                    b.ToTable("negotiators", (string)null);
+                    b.ToTable("negotiators", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_negotiators_availability", "\"Availability\" IN (0, 1)");
+                        });
+                });
+
+            modelBuilder.Entity("CasesApp.ApiService.Features.Dialer.Domain.DialerCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("ContactMade")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("DebtCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NegotiatorId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateOnly?>("PaymentPromiseDueDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool?>("PaymentPromiseMade")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("PaymentPromiseOutcome")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DebtCaseId");
+
+                    b.HasIndex("NegotiatorId")
+                        .IsUnique()
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.ToTable("dialer_calls", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_dialer_calls_end_after_start", "\"EndedAt\" IS NULL OR \"EndedAt\" > \"StartedAt\"");
+
+                            t.HasCheckConstraint("CK_dialer_calls_promise_details", "(\"EndedAt\" IS NULL AND \"ContactMade\" IS NULL AND \"PaymentPromiseMade\" IS NULL AND \"PaymentPromiseDueDate\" IS NULL AND \"PaymentPromiseOutcome\" IS NULL) OR (\"EndedAt\" IS NOT NULL AND \"ContactMade\" IS NOT NULL AND \"PaymentPromiseMade\" = FALSE AND \"PaymentPromiseDueDate\" IS NULL AND \"PaymentPromiseOutcome\" IS NULL) OR (\"EndedAt\" IS NOT NULL AND \"ContactMade\" = TRUE AND \"PaymentPromiseMade\" = TRUE AND \"PaymentPromiseDueDate\" IS NOT NULL AND \"PaymentPromiseOutcome\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_dialer_calls_promise_outcome", "\"PaymentPromiseOutcome\" IS NULL OR \"PaymentPromiseOutcome\" IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("CasesApp.ApiService.Domain.DebtCase", b =>
@@ -192,6 +252,23 @@ namespace CasesApp.ApiService.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Debtor")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CasesApp.ApiService.Features.Dialer.Domain.DialerCall", b =>
+                {
+                    b.HasOne("CasesApp.ApiService.Domain.DebtCase", "DebtCase")
+                        .WithMany()
+                        .HasForeignKey("DebtCaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CasesApp.ApiService.Domain.Negotiator", null)
+                        .WithMany()
+                        .HasForeignKey("NegotiatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DebtCase");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,4 +1,5 @@
 using CasesApp.ApiService.Domain;
+using CasesApp.ApiService.Features.Dialer.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace CasesApp.ApiService.Infrastructure.Persistence;
@@ -8,6 +9,7 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
 {
     public DbSet<DebtCase> DebtCases => Set<DebtCase>();
     public DbSet<Negotiator> Negotiators => Set<Negotiator>();
+    public DbSet<DialerCall> DialerCalls => Set<DialerCall>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,7 +38,10 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
             .OnDelete(DeleteBehavior.Restrict);
 
         var negotiator = modelBuilder.Entity<Negotiator>();
-        negotiator.ToTable("negotiators");
+        negotiator.ToTable("negotiators", table =>
+            table.HasCheckConstraint(
+                "CK_negotiators_availability",
+                "\"Availability\" IN (0, 1)"));
         negotiator.HasKey(item => item.KeycloakUserId);
         negotiator.Property(item => item.KeycloakUserId)
             .HasMaxLength(200)
@@ -52,6 +57,47 @@ public sealed class DebtCaseDbContext(DbContextOptions<DebtCaseDbContext> option
             .IsRequired();
         negotiator.Property(item => item.IsActive).IsRequired();
         negotiator.Property(item => item.LastSynchronizedAt).IsRequired();
+        negotiator.Property(item => item.Availability)
+            .HasConversion<int>()
+            .IsConcurrencyToken()
+            .IsRequired();
+
+        var call = modelBuilder.Entity<DialerCall>();
+        call.ToTable("dialer_calls", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_dialer_calls_end_after_start",
+                "\"EndedAt\" IS NULL OR \"EndedAt\" > \"StartedAt\"");
+            table.HasCheckConstraint(
+                "CK_dialer_calls_promise_outcome",
+                "\"PaymentPromiseOutcome\" IS NULL OR \"PaymentPromiseOutcome\" IN (0, 1, 2)");
+            table.HasCheckConstraint(
+                "CK_dialer_calls_promise_details",
+                "(\"EndedAt\" IS NULL AND \"ContactMade\" IS NULL AND \"PaymentPromiseMade\" IS NULL AND \"PaymentPromiseDueDate\" IS NULL AND \"PaymentPromiseOutcome\" IS NULL) OR "
+                + "(\"EndedAt\" IS NOT NULL AND \"ContactMade\" IS NOT NULL AND \"PaymentPromiseMade\" = FALSE AND \"PaymentPromiseDueDate\" IS NULL AND \"PaymentPromiseOutcome\" IS NULL) OR "
+                + "(\"EndedAt\" IS NOT NULL AND \"ContactMade\" = TRUE AND \"PaymentPromiseMade\" = TRUE AND \"PaymentPromiseDueDate\" IS NOT NULL AND \"PaymentPromiseOutcome\" IS NOT NULL)");
+        });
+        call.HasKey(item => item.Id);
+        call.Property(item => item.Id).ValueGeneratedNever();
+        call.Property(item => item.NegotiatorId)
+            .HasMaxLength(200)
+            .IsRequired();
+        call.Property(item => item.StartedAt).IsRequired();
+        call.Property(item => item.PaymentPromiseOutcome)
+            .HasConversion<int?>();
+        call.Property(item => item.Notes).HasMaxLength(4000);
+        call.HasIndex(item => item.NegotiatorId)
+            .IsUnique()
+            .HasFilter("\"EndedAt\" IS NULL");
+        call.HasIndex(item => item.DebtCaseId);
+        call.HasOne<Negotiator>()
+            .WithMany()
+            .HasForeignKey(item => item.NegotiatorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        call.HasOne(item => item.DebtCase)
+            .WithMany()
+            .HasForeignKey(item => item.DebtCaseId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         entity.OwnsOne(debtCase => debtCase.Debtor, debtor =>
         {

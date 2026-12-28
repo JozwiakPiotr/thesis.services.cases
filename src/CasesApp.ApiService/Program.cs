@@ -1,4 +1,6 @@
 using CasesApp.ApiService.Features.DebtCases;
+using CasesApp.ApiService.Features.Dialer;
+using CasesApp.ApiService.Features.Dialer.Services;
 using CasesApp.ApiService.Features.Negotiators;
 using CasesApp.ApiService.Infrastructure.Keycloak;
 using CasesApp.ApiService.Infrastructure.Persistence;
@@ -64,10 +66,15 @@ builder.Services.AddAuthorization(options =>
         .RequireAssertion(context =>
             KeycloakGroupClaims.IsMemberOf(context.User, "managers")
             || KeycloakGroupClaims.IsMemberOf(context.User, "negotiators")));
+    options.AddPolicy("Negotiators", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context =>
+            KeycloakGroupClaims.IsMemberOf(context.User, "negotiators")));
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
 });
+builder.Services.AddScoped<IDialerService, DialerService>();
 
 if (builder.Configuration.GetValue<bool>("Keycloak:Admin:SynchronizationEnabled"))
 {
@@ -135,6 +142,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/", () => "Cases API is running.");
 app.MapDebtCaseEndpoints();
+app.MapDialerEndpoints();
 app.MapNegotiatorEndpoints();
 
 app.MapDefaultEndpoints();

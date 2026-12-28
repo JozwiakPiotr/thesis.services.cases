@@ -65,3 +65,46 @@ Accept: application/json
 Authorization: Bearer {{accessToken}}
 
 ###
+GET {{ApiService_HostAddress}}/api/dialer
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+PUT {{ApiService_HostAddress}}/api/dialer/availability
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "availability": "Ready"
+}
+
+###
+@caseNumber = CASE-00000000000000000000000000000000
+POST {{ApiService_HostAddress}}/api/dialer/calls
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "caseNumber": "{{caseNumber}}"
+}
+
+###
+@callId = 00000000-0000-0000-0000-000000000001
+GET {{ApiService_HostAddress}}/api/dialer/calls/{{callId}}
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+POST {{ApiService_HostAddress}}/api/dialer/calls/{{callId}}/end
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "contactMade": true,
+  "paymentPromiseMade": true,
+  "paymentPromiseDueDate": "2027-01-15",
+  "paymentPromiseOutcome": "Pending",
+  "notes": "Debtor agreed to pay by the due date."
+}
+
+###
