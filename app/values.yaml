@@ -18,6 +18,8 @@ payments:
     roleName: paymentsapi
     credentialsSecretName: paymentsapi-db-credentials
     connectionStringKey: PAYMENTS_CONNECTION_STRING
+  interestAccrual:
+    annualRatePercent: 0
 
 urls:
   keycloak: "keycloak.contoso.lab"

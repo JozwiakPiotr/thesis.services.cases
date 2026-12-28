@@ -2,7 +2,9 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PaymentsApp.ApiService.Domain;
+using PaymentsApp.ApiService.Features.InterestAccrual;
 using PaymentsApp.ApiService.Infrastructure.Persistence;
 
 namespace PaymentsApp.ApiService.Features.Accounts;
@@ -17,10 +19,14 @@ public static class Endpoint
                     CreateAccountRequest request,
                     PaymentsDbContext dbContext,
                     TimeProvider timeProvider,
+                    IOptions<InterestAccrualOptions> interestAccrualOptions,
                     CancellationToken cancellationToken) =>
                 {
-                    if ((request.InterestType == InterestType.None)
-                        != (request.InterestRate == 0))
+                    var interestRate = request.InterestType == InterestType.None
+                        ? request.InterestRate ?? 0m
+                        : request.InterestRate
+                            ?? interestAccrualOptions.Value.AnnualRatePercent;
+                    if (request.InterestType == InterestType.None && interestRate != 0)
                     {
                         return TypedResults.BadRequest();
                     }
@@ -38,7 +44,7 @@ public static class Endpoint
                         request.PrincipalOriginal,
                         request.InterestAccrued,
                         request.AdditionalCosts,
-                        request.InterestRate,
+                        interestRate,
                         request.InterestType,
                         request.HandoverDate,
                         timeProvider.GetUtcNow());
@@ -140,9 +146,12 @@ public sealed record CreateAccountRequest
     [JsonConverter(typeof(JsonStringEnumConverter<InterestType>))]
     public InterestType InterestType { get; init; } = InterestType.None;
 
-    /// <summary>Annual interest rate as a percentage; zero for accounts with no interest.</summary>
+    /// <summary>
+    /// Annual interest rate as a percentage. When omitted for an interest-bearing
+    /// account, the configured default rate is stored on the account; defaults to zero.
+    /// </summary>
     [Range(typeof(decimal), "0", "1000")]
-    public decimal InterestRate { get; init; }
+    public decimal? InterestRate { get; init; }
 
     [Required]
     public DateOnly HandoverDate { get; init; }
