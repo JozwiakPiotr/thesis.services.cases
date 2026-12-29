@@ -63,25 +63,25 @@ spec:
   config:
     auth:
       disable_login_form: "false"
-      generic_oauth:
-        enabled: "true"
-        name: OpenShift
-        allow_sign_up: "true"
-        client_id: grafana
-        client_secret: "$__env{GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET}"
-        scopes: user:info
-        auth_url: https://oauth-openshift.apps.sno.ocp.contoso.lab/oauth/authorize
-        token_url: https://oauth-openshift.apps.sno.ocp.contoso.lab/oauth/token
-        api_url: https://kubernetes.default.svc/apis/user.openshift.io/v1/users/~
-        tls_client_ca: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-        login_attribute_path: metadata.name
-        name_attribute_path: fullName
-        email_attribute_path: metadata.name
-        groups_attribute_path: groups
-        allowed_groups: devops developers helpdesk
-        role_attribute_path: "contains(groups[*], 'devops') && 'Editor' || contains(groups[*], 'developers') && 'Editor' || contains(groups[*], 'helpdesk') && 'Viewer'"
-        role_attribute_strict: "true"
-        allow_assign_grafana_admin: "false"
+    auth.generic_oauth:
+      enabled: "true"
+      name: OpenShift
+      allow_sign_up: "true"
+      client_id: grafana
+      client_secret: "$__env{GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET}"
+      scopes: user:info
+      auth_url: https://oauth-openshift.apps.sno.ocp.contoso.lab/oauth/authorize
+      token_url: https://oauth-openshift.apps.sno.ocp.contoso.lab/oauth/token
+      api_url: https://kubernetes.default.svc/apis/user.openshift.io/v1/users/~
+      tls_client_ca: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      login_attribute_path: metadata.name
+      name_attribute_path: fullName
+      email_attribute_path: metadata.name
+      groups_attribute_path: groups
+      allowed_groups: devops developers helpdesk
+      role_attribute_path: "contains(groups[*], 'devops') && 'Editor' || contains(groups[*], 'developers') && 'Editor' || contains(groups[*], 'helpdesk') && 'Viewer'"
+      role_attribute_strict: "true"
+      allow_assign_grafana_admin: "false"
     security:
       admin_user: admin
   deployment:
