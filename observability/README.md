@@ -99,6 +99,10 @@ Collector, and Grafana. It is a lab setup, not highly available.
      -p '{"spec":{"suspend":true}}'
    ```
 
+   The OAuth URLs and Grafana `server.root_url` in `grafana.yaml` use this
+   cluster's ingress domain. If the domain changes, update the OAuth client
+   redirect URI and Grafana configuration together.
+
 6. After merging the manifests, apply `argo/observability-app.yaml` once to let
    Argo CD manage the stack.
 

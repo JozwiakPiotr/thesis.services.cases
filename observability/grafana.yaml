@@ -82,6 +82,8 @@ spec:
       role_attribute_path: "contains(groups[*], 'devops') && 'Editor' || contains(groups[*], 'developers') && 'Editor' || contains(groups[*], 'helpdesk') && 'Viewer'"
       role_attribute_strict: "true"
       allow_assign_grafana_admin: "false"
+    server:
+      root_url: https://cases-observability-route-observability.apps.sno.ocp.contoso.lab/
     security:
       admin_user: admin
   deployment:
