@@ -39,7 +39,40 @@ Collector, and Grafana. It is a lab setup, not highly available.
        '{apiVersion:"v1",kind:"Secret",metadata:{name:"tempo-s3",namespace:"observability"},type:"Opaque",data:{endpoint:.data.endpoint,bucket:$bucket,access_key_id:.data.access_key_id,access_key_secret:.data.access_key_secret}}' |
      oc apply -f -
    ```
-5. Apply `logging.yaml`, `tracing.yaml`, and `grafana.yaml`. Create a
+5. Before applying `grafana.yaml`, create an OpenShift OAuth client and store
+   its secret in the `observability` namespace. The synced OpenShift groups
+   `devops` and `developers` receive the Grafana Editor role; `helpdesk`
+   receives Viewer. Users outside these groups cannot sign in. The OpenShift
+   user API does not provide an email address, so Grafana uses the OpenShift
+   username for its required email field.
+
+   ```bash
+   GRAFANA_HOST="cases-observability-route-observability.$(oc get ingress.config/cluster -o jsonpath='{.spec.domain}')"
+   GRAFANA_OAUTH_SECRET="$(openssl rand -hex 32)"
+   oc apply -f - <<EOF
+   apiVersion: oauth.openshift.io/v1
+   kind: OAuthClient
+   metadata:
+     name: grafana
+   secret: ${GRAFANA_OAUTH_SECRET}
+   grantMethod: auto
+   redirectURIs:
+     - https://${GRAFANA_HOST}/login/generic_oauth
+   EOF
+   oc apply -f - <<EOF
+   apiVersion: v1
+   kind: Secret
+   metadata:
+     name: grafana-oauth
+     namespace: observability
+   type: Opaque
+   stringData:
+     client-secret: ${GRAFANA_OAUTH_SECRET}
+   EOF
+   unset GRAFANA_HOST GRAFANA_OAUTH_SECRET
+   ```
+
+   Apply `logging.yaml`, `tracing.yaml`, and `grafana.yaml`. Create a
    short-lived Prometheus reader token for Grafana:
 
    ```bash
@@ -52,6 +85,20 @@ Collector, and Grafana. It is a lab setup, not highly available.
 
    Refresh this token before it expires. The `grafana` service account has
    read-only access to user-workload metrics, application logs, and traces.
+   The `Cases API` dashboard is set to `suspend: true` so the Grafana Operator
+   does not overwrite dashboard edits made in the UI. On a fresh installation,
+   after applying `grafana.yaml` and before enabling Argo CD, temporarily
+   resume its initial import and suspend it again:
+
+   ```bash
+   oc patch grafanadashboard cases-api -n observability --type=merge \
+     -p '{"spec":{"suspend":false}}'
+   oc wait --for=condition=DashboardSynchronized=True \
+     grafanadashboard/cases-api -n observability --timeout=5m
+   oc patch grafanadashboard cases-api -n observability --type=merge \
+     -p '{"spec":{"suspend":true}}'
+   ```
+
 6. After merging the manifests, apply `argo/observability-app.yaml` once to let
    Argo CD manage the stack.
 
