@@ -84,6 +84,8 @@ spec:
       allow_assign_grafana_admin: "false"
     security:
       admin_user: admin
+    plugins:
+      preinstall_auto_update: "false"
   deployment:
     spec:
       template:

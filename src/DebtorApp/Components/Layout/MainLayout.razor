@@ -66,42 +66,6 @@
 
     <div class="content-shell">
         <header class="context-bar">
-<<<<<<< HEAD
-            @if (CurrentSection != "cases")
-            {
-                <nav class="context-nav" aria-label="Section navigation">
-                    @if (CurrentSection == "reports")
-                    {
-                        <AuthorizeView>
-                            <Authorized Context="authContext">
-                                @if (IsManager(authContext.User))
-                                {
-                                    <NavLink class="context-link" href="/reports/collection-effectiveness">Collection effectiveness</NavLink>
-                                }
-                            </Authorized>
-                        </AuthorizeView>
-                    }
-                    else if (CurrentSection == "dialer")
-                    {
-                        <NavLink class="context-link" href="/dialer">Dialer</NavLink>
-                    }
-                    else
-                    {
-                        <AuthorizeView>
-                            <Authorized Context="authContext">
-                                @if (IsManager(authContext.User))
-                                {
-                                    <NavLink class="context-link" href="/cases/import">Import cases</NavLink>
-                                    <NavLink class="context-link" href="/payments/import">Import payments</NavLink>
-                                }
-                            </Authorized>
-                        </AuthorizeView>
-                    }
-                </nav>
-            }
-
-=======
->>>>>>> 3e4479d (change menu)
             <AuthorizeView>
                 <Authorized Context="authContext">
                     <span class="user-info">
