@@ -4,6 +4,10 @@ The stack uses OpenShift User Workload Monitoring, OpenShift Logging with Loki,
 SeaweedFS as single-node S3-compatible storage, TempoMonolithic, an OpenTelemetry
 Collector, and Grafana. It is a lab setup, not highly available.
 
+Grafana disables automatic updates of preinstalled plugins. Its bundled
+datasource plugins are on a read-only image filesystem, and a failed automatic
+update can leave a plugin unloaded and its datasource unavailable.
+
 ## Install
 
 1. Apply `operators.yaml` with cluster-admin, then wait for the operator CSVs to
