@@ -1,13 +1,13 @@
 images:
   apiservice:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-apiservice
-    tag: "sha-4cc38ce14285fc122b22cef6d734367a500d7b88"
+    tag: "sha-c361494048da45461c6fbac9dd1959d20676b325"
   debtorapp:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-debtorapp
-    tag: "sha-4cc38ce14285fc122b22cef6d734367a500d7b88"
+    tag: "sha-c361494048da45461c6fbac9dd1959d20676b325"
   paymentsapi:
     repository: ghcr.io/jozwiakpiotr/thesis.services.cases-paymentsapi
-    tag: "sha-4cc38ce14285fc122b22cef6d734367a500d7b88"
+    tag: "sha-c361494048da45461c6fbac9dd1959d20676b325"
 
 payments:
   enabled: true
